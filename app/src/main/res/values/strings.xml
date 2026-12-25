@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Signal Meter</string>
+    <string name="widget_compact">Signal meter 2×2</string>
+    <string name="widget_wide">Signal strip 4×1</string>
+    <string name="widget_compact_desc">Arc meter for your locked device</string>
+    <string name="widget_wide_desc">Signal bar with a refresh button</string>
+</resources>
