@@ -3,6 +3,7 @@ package com.minus.signalmeter
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.minus.signalmeter.data.BackgroundMode
 import com.minus.signalmeter.data.PrefsStore
 import com.minus.signalmeter.data.ServerBusyException
 import com.minus.signalmeter.data.SignalRepository
@@ -32,6 +33,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called when the app comes on screen: radios and feedback only ever run in that window. */
     fun onStart() {
+        repository.setOnScreen(true)
         repository.startWatching()
         feedbackJob = viewModelScope.launch {
             feedback.run {
@@ -47,6 +49,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         speedJob?.cancel()
         repository.syncWidgets()
         repository.stopWatching()
+        repository.setOnScreen(false)
     }
 
     fun testSpeed() {
@@ -56,8 +59,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val link = repository.internet.value
             _speed.value = SpeedState(running = true)
             _speed.value = try {
-                val result = SpeedTest().run { mbps -> _speed.update { it.copy(liveMbps = mbps) } }
-                SpeedState(result = result, link = link)
+                val result = SpeedTest().run { mbps -> _speed.update { it.copy(samples = it.samples + mbps) } }
+                if (link != null) repository.addSpeed(link, result)
+                SpeedState(result = result, link = link, samples = _speed.value.samples)
             } catch (_: ServerBusyException) {
                 before.copy(error = "The test server is busy. Try again in a few minutes.")
             } catch (_: IOException) {
@@ -69,6 +73,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun stopSpeedTest() {
+        speedJob?.cancel()
+    }
+
+    fun clearHistory() = repository.clearHistory()
+
     fun lock(target: Target) = save { lock(target) }
     fun rename(key: String, alias: String) = save { setAlias(key, alias) }
     fun favorite(key: String, name: String, on: Boolean) = save { setFavorite(key, name, on) }
@@ -77,9 +87,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun showRaw(on: Boolean) = save { setShowRaw(on) }
     fun sound(on: Boolean) = save { setSound(on) }
     fun haptics(on: Boolean) = save { setHaptics(on) }
-    fun periodic(on: Boolean) {
-        save { setPeriodicRefresh(on) }
-        RefreshWorker.schedule(getApplication(), on)
+    fun background(mode: BackgroundMode) {
+        save { setBackground(mode) }
+        RefreshWorker.schedule(getApplication(), mode == BackgroundMode.LIGHT)
     }
 
     private fun save(block: suspend PrefsStore.() -> Unit) {

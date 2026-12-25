@@ -44,6 +44,13 @@ const val SPEED_TEST_SECONDS = 8
 const val SPEED_TEST_MAX_MB = 50
 const val SPEED_TEST_URL = "https://speed.cloudflare.com"
 
+// Below this steady speed a line counts as slow, and a better one is suggested. 5 is enough for HD video.
+const val ENOUGH_MBPS = 5.0
+
+// How many connections the history keeps, and how often "Always on" updates widgets and the notification.
+const val HISTORY_MAX = 200
+const val BACKGROUND_UPDATE_SECONDS = 10
+
 /** An app on the Speed tab. Levels go from best to worst: the Mbps it needs, then what you get. */
 data class AppNeed(val name: String, val levels: List<Pair<Double, String>>)
 

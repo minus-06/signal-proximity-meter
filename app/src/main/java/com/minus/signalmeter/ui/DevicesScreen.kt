@@ -52,9 +52,10 @@ fun DevicesScreen(
     modifier: Modifier = Modifier,
     notices: @Composable () -> Unit = {},
     here: @Composable () -> Unit = {},
+    initialFilter: DeviceFilter = DeviceFilter.ALL,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf(DeviceFilter.ALL) }
+    var filter by rememberSaveable { mutableStateOf(initialFilter) }
     val rows = deviceRows(devices, prefs, filter, query)
 
     Column(modifier.fillMaxSize()) {

@@ -25,7 +25,7 @@ data class Prefs(
     val showRaw: Boolean = false,
     val sound: Boolean = false,
     val haptics: Boolean = false,
-    val periodicRefresh: Boolean = false,
+    val background: BackgroundMode = BackgroundMode.OFF,
     val reading: WidgetReading? = null,
 ) {
     /** The widget reading on the shared zone scale. */

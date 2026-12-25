@@ -15,11 +15,15 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
+import com.minus.signalmeter.data.BackgroundMode
+import com.minus.signalmeter.data.ConnectionEntry
 import com.minus.signalmeter.data.InternetLink
+import com.minus.signalmeter.data.LineAdvice
 import com.minus.signalmeter.data.Link
 import com.minus.signalmeter.data.MeterState
 import com.minus.signalmeter.data.Prefs
@@ -34,12 +38,14 @@ import com.minus.signalmeter.data.Zone
 import com.minus.signalmeter.ui.AccessNotices
 import com.minus.signalmeter.ui.DevicesScreen
 import com.minus.signalmeter.ui.HereContent
+import com.minus.signalmeter.ui.HistoryScreen
 import com.minus.signalmeter.ui.MeterScreen
 import com.minus.signalmeter.ui.SettingsScreen
 import com.minus.signalmeter.ui.SignalTheme
 import com.minus.signalmeter.ui.SpeedBadge
 import com.minus.signalmeter.ui.SpeedScreen
 import com.minus.signalmeter.ui.SpeedState
+import com.minus.signalmeter.ui.operatorsToCompare
 import com.minus.signalmeter.widget.CompactContent
 import com.minus.signalmeter.widget.WideContent
 import kotlinx.coroutines.runBlocking
@@ -121,14 +127,41 @@ class ScreensTest {
     }
 
     private val home = InternetLink("wifi:1", "Rumah 5G")
-    private val tested = SpeedState(result = SpeedResult(46.2, 17.5, 23), link = home)
+    private val samples = listOf(3.0, 22.0, 41.0, 52.0, 48.0, 18.0, 44.0, 55.0, 51.0, 47.0, 20.0, 49.0, 56.0, 50.0, 46.0, 52.0)
+    private val tested = SpeedState(result = SpeedResult(46.2, 17.5, 23), link = home, samples = samples)
+    private val tip = LineAdvice("Try Maxis", "It held 30 Mbps in its last test. Rumah 5G held 18 Mbps.", better = true)
 
-    @Test fun speed() {
-        shoot("speed") { SpeedScreen(tested, home, {}) }
-        rule.onNodeWithText("What Rumah 5G can handle").assertIsDisplayed()
+    @Composable private fun Speed(state: SpeedState, link: InternetLink? = home) = SpeedScreen(state, link, tip, {}, {}, {})
+
+    @Test fun speedRunning() {
+        shoot("speed_running") { Speed(SpeedState(running = true, samples = samples.take(9))) }
+        rule.onNodeWithText("Stop").assertIsDisplayed()
     }
 
-    @Test fun speedBeforeTest() = shoot("speed_empty") { SpeedScreen(SpeedState(error = "The internet dropped or isn't working. Check your connection and try again."), null, {}) }
+    @Test fun history() {
+        val now = 1_798_215_000_000
+        val min = 60_000L
+        val entries = listOf(
+            ConnectionEntry("cell:sim:50216", "CelcomDigi", now - 24 * min, now, -86, 5.8, 4.1),
+            ConnectionEntry("ble:7", "Earbuds Pro", now - 50 * min, now - 30 * min),
+            ConnectionEntry("wifi:1", "Rumah 5G", now - 300 * min, now - 25 * min, -48, 92.0, 71.0),
+        )
+        shoot("history") { HistoryScreen(entries, BackgroundMode.OFF, {}, now = now) }
+        rule.onNodeWithText("5.8 Mbps").assertIsDisplayed()
+    }
+
+    @Test fun historyEmpty() = shoot("history_empty") { HistoryScreen(emptyList(), BackgroundMode.LIVE, {}) }
+
+    @Test fun speed() {
+        shoot("speed") { Speed(tested) }
+        rule.onNodeWithText("Try Maxis").assertIsDisplayed()
+        rule.onNodeWithText("What Rumah 5G can handle").performScrollTo().assertIsDisplayed()
+        rule.runOnUiThread { save(rule.activity.window.decorView, "speed_scrolled") }
+    }
+
+    @Test fun speedBeforeTest() = shoot("speed_empty") {
+        Speed(SpeedState(error = "The internet dropped or isn't working. Check your connection and try again."), null)
+    }
 
     @Test
     @Config(qualifiers = "w360dp-h560dp-xhdpi", fontScale = 1.3f)
@@ -156,12 +189,12 @@ class ScreensTest {
             )
             val here = Location("gps").apply { latitude = 3.13901; longitude = 101.68692; accuracy = 6f }
             DevicesScreen(list, prefs, RadioStatus(locationPermission = true, locationOn = true), {}, { _, _, _ -> }, here = {
-                HereContent(here, list.take(2)) { _, _ -> }
+                HereContent(here, operatorsToCompare(list)) { _, _ -> }
             })
         }
         rule.onAllNodesWithText("Mobile")[0].performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("U Mobile towers").assertIsDisplayed()
+        rule.onNodeWithText("Compare towers near you").assertIsDisplayed()
         rule.runOnUiThread { save(rule.activity.window.decorView, "mobile") }
     }
 
@@ -172,7 +205,11 @@ class ScreensTest {
         rule.onNodeWithText("↑ Getting stronger").assertIsDisplayed()
     }
 
-    @Test fun settings() = shoot("settings") { SettingsScreen(prefs, true, true, {}, {}, {}, {}, {}, {}) }
+    @Test fun settings() {
+        shoot("settings") { SettingsScreen(prefs, true, true, {}, {}, {}, {}, {}, {}) }
+        rule.onNodeWithText("Always on").performScrollTo()
+        rule.runOnUiThread { save(rule.activity.window.decorView, "settings_scrolled") }
+    }
 
     @Test fun widgets() {
         val read = prefs.copy(reading = WidgetReading(-58, Trend.CLOSER, 0))

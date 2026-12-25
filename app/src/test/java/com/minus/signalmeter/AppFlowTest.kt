@@ -5,12 +5,14 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanResult
 import android.content.Context
+import android.content.Intent
 import android.location.LocationManager
 import android.content.pm.PackageManager
 import android.os.Looper
 import android.telephony.TelephonyManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.minus.signalmeter.data.BackgroundMode
 import com.minus.signalmeter.data.Link
 import com.minus.signalmeter.data.SignalType
 import com.minus.signalmeter.data.Target
@@ -20,9 +22,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -112,5 +117,21 @@ class AppFlowTest {
         val gone = CoroutineScope(Dispatchers.Default).async { app.repository.measureOnce() }
         waitFor("gave up") { gone.isCompleted }
         waitFor("widget says not found") { app.repository.prefs.value?.reading?.let { it.dbm == null } == true }
+        waitFor("scan stopped after refresh") { scanner().scanCallbacks.isEmpty() }
+        assertNull("Off must leave no service behind", shadowOf(app).nextStartedService)
+
+        // Always on: the service keeps listening with the app closed, until it is turned off.
+        runBlocking { app.store.setBackground(BackgroundMode.LIVE) }
+        waitFor("mode saved") { app.repository.prefs.value?.background == BackgroundMode.LIVE }
+        val service = Robolectric.buildService(BackgroundService::class.java).create().startCommand(0, 1)
+        waitFor("background scan") { scanner().scanCallbacks.isNotEmpty() }
+        waitFor("background reading") { hear(-50); app.repository.meter.value.live }
+        assertNotNull(shadowOf(service.get()).lastForegroundNotification)
+
+        service.get().onStartCommand(Intent().setAction(BackgroundService.TURN_OFF), 0, 2)
+        waitFor("turned off") { app.repository.prefs.value?.background == BackgroundMode.OFF }
+        waitFor("service stopped") { shadowOf(service.get()).isStoppedBySelf }
+        service.destroy()
+        waitFor("background scan stopped") { scanner().scanCallbacks.isEmpty() }
     }
 }

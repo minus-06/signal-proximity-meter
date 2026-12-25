@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.minus.signalmeter.data.BackgroundMode
 import com.minus.signalmeter.data.Prefs
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -38,11 +39,11 @@ import kotlin.math.roundToInt
 fun SettingsScreen(
     prefs: Prefs,
     canPin: Boolean,
-    canRefreshPeriodically: Boolean,
+    lightSupported: Boolean,
     onSmoothing: (Boolean) -> Unit,
     onAlpha: (Float) -> Unit,
     onShowRaw: (Boolean) -> Unit,
-    onPeriodic: (Boolean) -> Unit,
+    onBackground: (BackgroundMode) -> Unit,
     onPinCompact: () -> Unit,
     onPinWide: () -> Unit,
     modifier: Modifier = Modifier,
@@ -91,14 +92,10 @@ fun SettingsScreen(
                 OutlinedButton(onClick = onPinWide, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Add 4×1") }
             }
         }
-        if (canRefreshPeriodically) {
-            SwitchRow(
-                "Refresh every 15 minutes",
-                "Bluetooth devices only, while the screen is on. Uses a little battery.",
-                prefs.periodicRefresh,
-                onPeriodic,
-            )
-        }
+
+        HorizontalDivider(Modifier.padding(vertical = 16.dp))
+
+        BackgroundChoice(prefs.background, lightSupported, onBackground)
     }
 }
 

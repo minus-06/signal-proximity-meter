@@ -1,5 +1,10 @@
 package com.minus.signalmeter.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,8 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,25 +33,34 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.minus.signalmeter.APPS
 import com.minus.signalmeter.SPEED_TEST_MAX_MB
+import com.minus.signalmeter.SPEED_TEST_SECONDS
 import com.minus.signalmeter.data.InternetLink
+import com.minus.signalmeter.data.LineAdvice
 import com.minus.signalmeter.data.SpeedResult
 import com.minus.signalmeter.data.Zone
 import com.minus.signalmeter.data.best
-import java.util.Locale
+import com.minus.signalmeter.data.mbpsText
 
 data class SpeedState(
     val running: Boolean = false,
-    val liveMbps: Double = 0.0,
+    /** Half-second readings in Mbps, from the running test or the last one. */
+    val samples: List<Double> = emptyList(),
     val result: SpeedResult? = null,
     /** The connection [result] was measured on. */
     val link: InternetLink? = null,
     val error: String? = null,
 )
 
-fun mbpsText(mbps: Double): String = String.format(Locale.US, if (mbps < 10) "%.1f" else "%.0f", mbps)
-
 @Composable
-fun SpeedScreen(speed: SpeedState, internet: InternetLink?, onStart: () -> Unit, modifier: Modifier = Modifier) {
+fun SpeedScreen(
+    speed: SpeedState,
+    internet: InternetLink?,
+    advice: LineAdvice,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onCompare: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val result = speed.result
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         Text("Internet speed", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
@@ -55,23 +69,28 @@ fun SpeedScreen(speed: SpeedState, internet: InternetLink?, onStart: () -> Unit,
             style = MaterialTheme.typography.bodyMedium,
             color = Soft,
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
 
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                when {
-                    speed.running -> mbpsText(speed.liveMbps)
-                    result != null -> mbpsText(result.downloadMbps)
-                    else -> "--"
+            SpeedDial(
+                mbps = if (speed.running) speed.samples.lastOrNull() ?: 0.0 else result?.downloadMbps,
+                running = speed.running,
+                caption = when {
+                    !speed.running -> if (result == null) "Ready" else "Average download"
+                    speed.samples.isEmpty() -> "Checking delay"
+                    else -> "Downloading"
                 },
-                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold,
             )
-            Text("Mbps download", style = MaterialTheme.typography.titleMedium, color = Soft)
-            Spacer(Modifier.height(16.dp))
-            if (speed.running) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            } else if (result != null) {
+            if (speed.samples.isNotEmpty()) {
+                SpeedChart(
+                    speed.samples,
+                    // A fast line reaches the data limit early, so the finished chart fits what was measured.
+                    slots = if (speed.running) maxOf(SPEED_TEST_SECONDS * 2, speed.samples.size) else speed.samples.size,
+                    modifier = Modifier.fillMaxWidth().height(64.dp),
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+            if (result != null && !speed.running) {
                 Row(Modifier.fillMaxWidth()) {
                     Fact(result.steadiness, "${mbpsText(result.steadyMbps)} Mbps most of the time", Modifier.weight(1f))
                     Fact("${result.delayMs} ms", "delay, lower is better", Modifier.weight(1f))
@@ -83,8 +102,11 @@ fun SpeedScreen(speed: SpeedState, internet: InternetLink?, onStart: () -> Unit,
             Text(it, color = Zone.HOT.color, style = MaterialTheme.typography.bodyLarge)
         }
         Spacer(Modifier.height(20.dp))
-        Button(onClick = onStart, enabled = !speed.running, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-            Text(if (speed.running) "Testing" else if (result == null) "Test my internet" else "Test again")
+        val button = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        if (speed.running) {
+            OutlinedButton(onClick = onStop, modifier = button) { Text("Stop") }
+        } else {
+            Button(onClick = onStart, modifier = button) { Text(if (result == null) "Test my internet" else "Test again") }
         }
         Text(
             "Each test uses up to $SPEED_TEST_MAX_MB MB of data.",
@@ -94,18 +116,29 @@ fun SpeedScreen(speed: SpeedState, internet: InternetLink?, onStart: () -> Unit,
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         )
 
-        if (result != null && !speed.running) {
+        if (!speed.running) {
             Spacer(Modifier.height(24.dp))
-            Text("What ${speed.link?.label ?: "it"} can handle", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(8.dp))
-            AppTable(result)
-            Text(
-                "Highest is what your average speed allows. Most stable should play without stopping. YouTube " +
-                    "follows its own advice; the others are estimates. Your plan or the app may set a lower limit.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Soft,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            AdviceCard(advice, onCompare)
+        }
+        AnimatedVisibility(
+            visible = result != null && !speed.running,
+            enter = fadeIn(tween(500)) + slideInVertically(tween(500)) { it / 6 },
+            exit = ExitTransition.None,
+        ) {
+            if (result == null) return@AnimatedVisibility
+            Column {
+                Spacer(Modifier.height(24.dp))
+                Text("What ${speed.link?.label ?: "it"} can handle", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(8.dp))
+                AppTable(result)
+                Text(
+                    "Highest is what your average speed allows. Most stable should play without stopping. YouTube " +
+                        "follows its own advice; the others are estimates. Your plan or the app may set a lower limit.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Soft,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         }
     }
 }

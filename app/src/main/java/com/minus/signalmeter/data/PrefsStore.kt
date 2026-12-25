@@ -37,7 +37,9 @@ class PrefsStore(private val context: Context) {
             showRaw = p[SHOW_RAW] ?: false,
             sound = p[SOUND] ?: false,
             haptics = p[HAPTICS] ?: false,
-            periodicRefresh = p[PERIODIC] ?: false,
+            background = BackgroundMode.entries.firstOrNull { it.name == p[BACKGROUND] }
+                // Versions before 1.0.4 stored a single on/off switch.
+                ?: if (p[PERIODIC] == true) BackgroundMode.LIGHT else BackgroundMode.OFF,
             reading = p[READING_AT]?.let { at ->
                 WidgetReading(
                     dbm = p[READING_DBM],
@@ -93,7 +95,7 @@ class PrefsStore(private val context: Context) {
     suspend fun setShowRaw(on: Boolean) = set(SHOW_RAW, on)
     suspend fun setSound(on: Boolean) = set(SOUND, on)
     suspend fun setHaptics(on: Boolean) = set(HAPTICS, on)
-    suspend fun setPeriodicRefresh(on: Boolean) = set(PERIODIC, on)
+    suspend fun setBackground(mode: BackgroundMode) = set(BACKGROUND, mode.name)
 
     private suspend fun <T> set(key: Preferences.Key<T>, value: T) {
         context.dataStore.edit { it[key] = value }
@@ -110,6 +112,7 @@ class PrefsStore(private val context: Context) {
         val SOUND = booleanPreferencesKey("sound")
         val HAPTICS = booleanPreferencesKey("haptics")
         val PERIODIC = booleanPreferencesKey("periodic")
+        val BACKGROUND = stringPreferencesKey("background")
         val READING_DBM = intPreferencesKey("reading_dbm")
         val READING_TREND = stringPreferencesKey("reading_trend")
         val READING_AT = longPreferencesKey("reading_at")

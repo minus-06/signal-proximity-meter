@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.minus.signalmeter.APPS
 import com.minus.signalmeter.data.InternetLink
 import com.minus.signalmeter.data.best
+import com.minus.signalmeter.data.mbpsText
 
 /** Shortcut on the Meter tab. A result from another connection is not shown, because it no longer applies. */
 @Composable

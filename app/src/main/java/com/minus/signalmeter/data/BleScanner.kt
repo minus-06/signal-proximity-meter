@@ -3,6 +3,7 @@ package com.minus.signalmeter.data
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
@@ -17,9 +18,12 @@ import kotlinx.coroutines.launch
 
 class BleScanner(private val context: Context) {
 
-    /** Collect only while [RadioStatus.bleReady]; permission can still be pulled mid-scan. */
+    /**
+     * Collect only while [RadioStatus.bleReady]; permission can still be pulled mid-scan. Naming one
+     * [address] saves battery, and Android then keeps scanning with the screen off.
+     */
     @SuppressLint("MissingPermission")
-    fun samples(): Flow<Sample> = callbackFlow {
+    fun samples(address: String? = null): Flow<Sample> = callbackFlow {
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
@@ -40,7 +44,10 @@ class BleScanner(private val context: Context) {
                 )
             }
         }
-        val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+        val settings = ScanSettings.Builder()
+            .setScanMode(if (address == null) ScanSettings.SCAN_MODE_LOW_LATENCY else ScanSettings.SCAN_MODE_BALANCED)
+            .build()
+        val filters = address?.let { listOf(ScanFilter.Builder().setDeviceAddress(it).build()) }
 
         fun stop() {
             try {
@@ -53,7 +60,7 @@ class BleScanner(private val context: Context) {
         launch {
             while (isActive) {
                 try {
-                    adapter?.bluetoothLeScanner?.startScan(null, settings, callback)
+                    adapter?.bluetoothLeScanner?.startScan(filters, settings, callback)
                 } catch (_: SecurityException) {
                     return@launch
                 } catch (_: IllegalStateException) {

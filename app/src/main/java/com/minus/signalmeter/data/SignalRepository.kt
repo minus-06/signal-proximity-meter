@@ -15,11 +15,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 import kotlin.math.roundToInt
 
 /** Runs the radios while someone is watching and turns their readings into UI state. */
@@ -32,6 +36,7 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
     private val wifi = WifiScanner(context)
     private val cell = CellScanner(context)
     private val bluetooth = BluetoothLinks(context)
+    private val log = ConnectionLog(File(context.filesDir, "history.json"))
 
     private val _prefs = MutableStateFlow<Prefs?>(null)
     private val _status = MutableStateFlow(RadioStatus())
@@ -45,6 +50,7 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
     val devices: StateFlow<List<ScannedDevice>> = _devices.asStateFlow()
     val meter: StateFlow<MeterState> = _meter.asStateFlow()
     val internet: StateFlow<InternetLink?> = _internet.asStateFlow()
+    val history: StateFlow<List<ConnectionEntry>> = log.entries
 
     private class Seen(var latest: Sample, val tracker: SignalTracker)
 
@@ -53,6 +59,8 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
     private var watchers = 0
     private var scanJob: Job? = null
     private var stopJob: Job? = null
+    private var hideJob: Job? = null
+    private val onScreen = MutableStateFlow(false)
 
     init {
         scope.launch {
@@ -64,6 +72,24 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
             }
         }
     }
+
+    /** Off screen, only the locked device is scanned, and less often. */
+    @Synchronized
+    fun setOnScreen(visible: Boolean) {
+        hideJob?.cancel()
+        if (visible) {
+            onScreen.value = true
+        } else {
+            // Longer than the wait in stopWatching, so closing the app never starts a new scan.
+            hideJob = scope.launch {
+                delay(3_000)
+                onScreen.value = false
+            }
+        }
+    }
+
+    fun addSpeed(link: InternetLink, result: SpeedResult) = log.addSpeed(link, result)
+    fun clearHistory() = log.clear()
 
     @Synchronized
     fun startWatching() {
@@ -81,6 +107,7 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
         stopJob = scope.launch {
             // Android blocks apps that restart BLE scans too often; ride out brief switches.
             delay(1_500)
+            log.save(System.currentTimeMillis())
             scanJob?.cancel()
             scanJob = null
         }
@@ -91,23 +118,28 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
             while (isActive) {
                 _status.value = context.radioStatus()
                 publishDevices()
-                delay(1_000)
+                delay(if (onScreen.value) 1_000 else 5_000)
             }
         }
         launch {
             while (isActive) {
                 publishMeter()
-                delay(250)
+                delay(if (onScreen.value) 250 else 1_000)
             }
         }
         launch {
-            _status.collectLatest { status ->
+            combine(_status, onScreen, _prefs.map { it?.target?.key }.distinctUntilChanged()) { status, visible, key ->
+                Triple(status, visible, key.takeIf { !visible })
+            }.distinctUntilChanged().collectLatest { (status, visible, only) ->
+                fun wanted(type: SignalType) = visible || (only != null && typeOf(only) == type)
                 coroutineScope {
                     bluetoothLinks = emptyMap()
-                    if (status.bleReady) launch { ble.samples().collect(::onSample) }
+                    if (status.bleReady && wanted(SignalType.BLE)) {
+                        launch { ble.samples(only?.removePrefix("ble:")).collect(::onSample) }
+                    }
                     if (status.bleReady) launch { bluetooth.connected().collect { bluetoothLinks = it } }
-                    if (status.wifiReady) launch { wifi.samples().collect(::onSample) }
-                    if (status.cellReady) launch { cell.samples().collect(::onSample) }
+                    if (status.wifiReady && wanted(SignalType.WIFI)) launch { wifi.samples().collect(::onSample) }
+                    if (status.cellReady && wanted(SignalType.CELL)) launch { cell.samples().collect(::onSample) }
                 }
             }
         }
@@ -131,6 +163,7 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
         val wifiKey = wifi.connectedKey()
         val internet = context.internetLink(wifiKey)?.let { it.copy(label = seen[it.key]?.latest?.name ?: it.label) }
         _internet.value = internet
+        logConnections(internet)
         fun linkOf(key: String) = when {
             key == internet?.key -> Link.INTERNET
             key == wifiKey || key in bluetoothLinks || key.startsWith(SIM_KEY) -> Link.CONNECTED
@@ -154,6 +187,16 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
         }
         _devices.value = (heard + silent).sortedWith(
             compareByDescending<ScannedDevice> { it.link }.thenByDescending { it.dbm?.let(it.type::level) ?: Int.MIN_VALUE },
+        )
+    }
+
+    private fun logConnections(internet: InternetLink?) {
+        val now = System.currentTimeMillis()
+        val lines = listOfNotNull(internet?.takeIf { it.key != OTHER_LINK }) +
+            bluetoothLinks.map { (key, name) -> InternetLink(key, name ?: key.removePrefix("ble:")) }
+        log.update(
+            lines.map { ConnectionEntry(it.key, it.label, now, now, seen[it.key]?.tracker?.last?.smoothed?.roundToInt()) },
+            now,
         )
     }
 

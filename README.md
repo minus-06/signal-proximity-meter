@@ -10,6 +10,20 @@ The **Speed** tab measures your download speed, how steady it is, and the delay.
 - It downloads throwaway data from Cloudflare, which sees your IP address as any website does. YouTube or your mobile plan may still be slower than this.
 - YouTube levels follow [YouTube's own advice](https://support.google.com/youtube/answer/78358). The others are estimates. All of them can be changed in `Tweaks.kt`.
 
+Under the result, the app suggests a better line. It compares your SIMs and any Wi-Fi you have used before, by their last speed test and their signal here. Android doesn't report operators you have no SIM for, so **Compare operators near me** opens a tower map for each one instead.
+
+## Running in the background
+
+In **Settings**, under **When the app is closed**:
+
+- **Off** (the default) stops everything when you close the app.
+- **Every 15 minutes** updates the widget for a locked Bluetooth device (Android 12 or newer).
+- **Always on** keeps measuring and saving history, with a notification that has a **Turn off** button. If the phone still ends it, allow background activity for the app in the battery settings. After a restart, open the app once to start it again.
+
+## Connection history
+
+**History** lists your internet and Bluetooth connections with times, last signal and last speed test. It is saved only on the phone, and only while the app is running.
+
 ## Connected devices
 
 **Devices** lists what your phone is connected to first: the connection carrying your internet, then other Wi-Fi, SIMs and Bluetooth. Many earbuds hide their signal while connected, so they appear without a dBm value.
@@ -42,7 +56,7 @@ Later builds from GitHub install over the old one and keep your settings.
 
 In **Settings**, tap **Add 2×2** or **Add 4×1**. Or long-press the home screen, choose **Widgets**, then **Signal Meter**.
 
-A widget shows the last reading and its time. It updates when you leave the app, when you tap Refresh on the 4×1, or every 15 minutes if you turn that on (Bluetooth only, Android 12 or newer).
+A widget shows the last reading and its time. It updates when you leave the app, when you tap Refresh on the 4×1, and in the background if you allow that.
 
 ## Limits set by Android
 
@@ -76,11 +90,16 @@ Everything is in `app/src/main/java/com/minus/signalmeter/`. Each file does one 
 
 | To change | Open |
 | --- | --- |
-| Zone limits, colours, beeps, operator names, app quality levels | `Tweaks.kt` |
+| Zone limits, colours, beeps, operator names, app quality levels, history length | `Tweaks.kt` |
 | Tabs at the bottom | `App.kt` |
 | Internet speed screen | `ui/SpeedScreen.kt` |
 | Speed shortcut on the meter | `ui/SpeedBadge.kt` |
 | How speed is measured | `data/SpeedTest.kt`, `data/SpeedResult.kt` |
+| Animated speed dial and chart | `ui/SpeedDial.kt`, `ui/SpeedChart.kt` |
+| Better line suggestions | `data/LineAdvice.kt`, `ui/AdviceCard.kt` |
+| Connection history | `ui/HistoryScreen.kt`, `data/ConnectionLog.kt` |
+| Background options | `ui/BackgroundChoice.kt`, `data/BackgroundMode.kt` |
+| Always on service and notification | `BackgroundService.kt`, `widget/RefreshWorker.kt` for 15 minutes |
 | Meter screen layout | `ui/MeterScreen.kt` |
 | Round gauge | `ui/Gauge.kt` |
 | 30-second chart | `ui/Sparkline.kt` |
