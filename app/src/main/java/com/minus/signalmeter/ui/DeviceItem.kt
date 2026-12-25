@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.minus.signalmeter.data.Link
 import com.minus.signalmeter.data.Zone
 import com.minus.signalmeter.data.proximityPercent
 
@@ -43,7 +44,12 @@ internal fun DeviceItem(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(if (locked) Line else Color.Transparent)
-            .clickable(onClickLabel = "Lock to the meter", onClick = onLock)
+            .clickable(
+                // Nothing to show on the meter while a connected device hides its signal.
+                enabled = row.dbm != null || row.link == Link.NONE,
+                onClickLabel = "Lock to the meter",
+                onClick = onLock,
+            )
             .heightIn(min = 68.dp)
             .padding(start = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -57,14 +63,12 @@ internal fun DeviceItem(
             )
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    row.type.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Paper,
-                    modifier = Modifier
-                        .background(if (locked) Ink else Line, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
+                Chip(row.type.label, Paper, if (locked) Ink else Line)
+                if (row.link != Link.NONE) {
+                    Spacer(Modifier.width(6.dp))
+                    val internet = row.link == Link.INTERNET
+                    Chip(row.link.label, if (internet) Ink else Zone.RIGHT_HERE.color, if (internet) Zone.RIGHT_HERE.color else Ink)
+                }
                 Spacer(Modifier.width(8.dp))
                 Text(
                     if (locked) "Locked to meter" else row.detail,
@@ -94,6 +98,17 @@ internal fun DeviceItem(
             )
         }
     }
+}
+
+@Composable
+private fun Chip(text: String, color: Color, fill: Color) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = color,
+        maxLines = 1,
+        modifier = Modifier.background(fill, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+    )
 }
 
 @Composable

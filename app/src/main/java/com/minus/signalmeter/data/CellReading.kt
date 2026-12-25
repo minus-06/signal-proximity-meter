@@ -36,7 +36,7 @@ fun CellInfo.toSample(nowMs: Long): Sample? {
             key = SIM_KEY + plmn,
             type = SignalType.CELL,
             name = operatorName(plmn, alphaName()),
-            detail = "Your SIM · ${cell.generation}" + cell.id?.let { " · cell $it" }.orEmpty(),
+            detail = cell.generation + cell.id?.let { " · cell $it" }.orEmpty(),
             rssi = cell.dbm,
             timeMs = nowMs,
         )

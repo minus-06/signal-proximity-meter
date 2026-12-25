@@ -54,10 +54,11 @@ fun MeterScreen(
     onSmoothing: (Boolean) -> Unit,
     onPickDevice: () -> Unit,
     modifier: Modifier = Modifier,
+    speedBadge: @Composable () -> Unit = {},
 ) {
     val target = meter.target
     if (target == null) {
-        EmptyMeter(onPickDevice, modifier)
+        EmptyMeter(onPickDevice, modifier, speedBadge)
         return
     }
     KeepScreenOn(meter.live)
@@ -80,6 +81,7 @@ fun MeterScreen(
                 )
                 Text(target.type.label, style = MaterialTheme.typography.bodyMedium, color = Soft)
             }
+            speedBadge()
             IconButton(onClick = { renaming = true }) {
                 Icon(Icons.Outlined.Edit, "Rename ${meter.label}")
             }
@@ -170,7 +172,7 @@ fun MeterScreen(
 }
 
 @Composable
-private fun EmptyMeter(onPickDevice: () -> Unit, modifier: Modifier) {
+private fun EmptyMeter(onPickDevice: () -> Unit, modifier: Modifier, speedBadge: @Composable () -> Unit) {
     Column(
         modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -187,6 +189,8 @@ private fun EmptyMeter(onPickDevice: () -> Unit, modifier: Modifier) {
         )
         Spacer(Modifier.height(24.dp))
         Button(onClick = onPickDevice, Modifier.heightIn(min = 52.dp)) { Text("Find a device") }
+        Spacer(Modifier.height(8.dp))
+        speedBadge()
     }
 }
 

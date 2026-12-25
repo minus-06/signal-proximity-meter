@@ -11,6 +11,7 @@ import android.os.Looper
 import android.telephony.TelephonyManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.minus.signalmeter.data.Link
 import com.minus.signalmeter.data.SignalType
 import com.minus.signalmeter.data.Target
 import com.minus.signalmeter.data.toSample
@@ -85,6 +86,12 @@ class AppFlowTest {
 
         waitFor("mobile listed") {
             app.repository.devices.value.filter { it.type == SignalType.CELL }.map { it.dbm } == listOf(-88, -112)
+        }
+
+        // The connected SIM stays above a Bluetooth device with a much stronger signal.
+        waitFor("connected first") {
+            hear(-40)
+            app.repository.devices.value.let { it.any { d -> d.type == SignalType.BLE } && it.first().link != Link.NONE }
         }
 
         waitFor("device listed") { hear(-70); app.repository.devices.value.any { it.type == SignalType.BLE } }

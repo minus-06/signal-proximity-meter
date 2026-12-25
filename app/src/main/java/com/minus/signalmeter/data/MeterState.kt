@@ -1,11 +1,16 @@
 package com.minus.signalmeter.data
 
+/** Later entries are listed first. */
+enum class Link(val label: String) { NONE(""), CONNECTED("Connected"), INTERNET("Internet now") }
+
+/** [dbm] is null for a connected device that hides its signal, as most earbuds do while in use. */
 data class ScannedDevice(
     val key: String,
     val type: SignalType,
     val name: String?,
     val detail: String,
-    val dbm: Int,
+    val dbm: Int?,
+    val link: Link = Link.NONE,
 )
 
 data class MeterState(

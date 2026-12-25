@@ -38,7 +38,7 @@ private enum class Ask(val title: String, val reason: String) {
     BLUETOOTH(
         "Find Bluetooth devices",
         "To hear nearby Bluetooth devices, Android needs your permission first. " +
-            "Signal Meter only reads their names and signal strength, and nothing leaves your phone.",
+            "Signal Meter only reads their names and signal strength, and never sends them anywhere.",
     ),
     LOCATION(
         "Read Wi-Fi and mobile signal",

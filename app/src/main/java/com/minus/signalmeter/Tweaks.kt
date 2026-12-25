@@ -38,3 +38,22 @@ val OPERATORS = mapOf(
     "502152" to "Yes",
     "502153" to "Unifi Mobile",
 )
+
+// Internet speed test: how long it runs, and the most data it may use.
+const val SPEED_TEST_SECONDS = 8
+const val SPEED_TEST_MAX_MB = 50
+const val SPEED_TEST_URL = "https://speed.cloudflare.com"
+
+/** An app on the Speed tab. Levels go from best to worst: the Mbps it needs, then what you get. */
+data class AppNeed(val name: String, val levels: List<Pair<Double, String>>)
+
+// YouTube's own advice for each resolution: support.google.com/youtube/answer/78358
+val YOUTUBE_LEVELS = listOf(20.0 to "4K", 5.0 to "1080p", 2.5 to "720p", 1.1 to "480p", 0.7 to "360p")
+
+// TikTok, Instagram and Google publish no such list, so these are estimates.
+val APPS = listOf(
+    AppNeed("YouTube", YOUTUBE_LEVELS),
+    AppNeed("TikTok", YOUTUBE_LEVELS.drop(1)),
+    AppNeed("Instagram", YOUTUBE_LEVELS.drop(1)),
+    AppNeed("Google Search", listOf(5.0 to "Fast", 1.0 to "OK")),
+)

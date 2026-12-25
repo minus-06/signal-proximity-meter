@@ -1,11 +1,12 @@
 package com.minus.signalmeter.ui
 
+import com.minus.signalmeter.data.Link
 import com.minus.signalmeter.data.Prefs
 import com.minus.signalmeter.data.ScannedDevice
 import com.minus.signalmeter.data.SignalType
 import com.minus.signalmeter.data.typeOf
 
-/** A list row; [dbm] is null for a favourite that is not in range. */
+/** A list row; [dbm] is null when there is no signal reading to show. */
 data class DeviceRow(
     val key: String,
     val type: SignalType,
@@ -14,11 +15,12 @@ data class DeviceRow(
     val detail: String,
     val dbm: Int?,
     val favorite: Boolean,
+    val link: Link = Link.NONE,
 )
 
 enum class DeviceFilter(val label: String) { ALL("All"), BLE("BLE"), WIFI("Wi-Fi"), CELL("Mobile"), FAVORITES("Favorites") }
 
-/** Keeps the scanner's strongest-first order; favourites out of range go last. */
+/** Keeps the scanner's order, connected and then strongest first; favourites out of range go last. */
 fun deviceRows(devices: List<ScannedDevice>, prefs: Prefs, filter: DeviceFilter, query: String): List<DeviceRow> {
     val nearby = devices.map {
         val original = it.name ?: if (it.type == SignalType.WIFI) "Hidden network" else it.detail
@@ -27,9 +29,14 @@ fun deviceRows(devices: List<ScannedDevice>, prefs: Prefs, filter: DeviceFilter,
             type = it.type,
             title = prefs.aliases[it.key] ?: original,
             originalName = original,
-            detail = if (original == it.detail) "No name shared" else it.detail,
+            detail = when {
+                it.dbm == null -> "Signal hidden"
+                original == it.detail -> "No name shared"
+                else -> it.detail
+            },
             dbm = it.dbm,
             favorite = it.key in prefs.favorites,
+            link = it.link,
         )
     }
     val nearbyKeys = nearby.map { it.key }.toSet()

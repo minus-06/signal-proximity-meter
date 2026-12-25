@@ -2,6 +2,18 @@
 
 Android app and home-screen widgets that show how strongly your phone hears a Bluetooth (BLE) device, a Wi-Fi network or your mobile network, so you can walk towards a better signal. It shows dBm and a relative percentage, never a distance.
 
+## Internet speed
+
+The **Speed** tab measures your download speed, how steady it is, and the delay. It then shows the highest and the most stable quality to expect on YouTube, TikTok, Instagram and Google Search. The result also appears at the top of the Meter tab until you change connection.
+
+- A test runs for up to 8 seconds and uses up to 50 MB. It stops if you leave the app.
+- It downloads throwaway data from Cloudflare, which sees your IP address as any website does. YouTube or your mobile plan may still be slower than this.
+- YouTube levels follow [YouTube's own advice](https://support.google.com/youtube/answer/78358). The others are estimates. All of them can be changed in `Tweaks.kt`.
+
+## Connected devices
+
+**Devices** lists what your phone is connected to first: the connection carrying your internet, then other Wi-Fi, SIMs and Bluetooth. Many earbuds hide their signal while connected, so they appear without a dBm value.
+
 ## Mobile signal
 
 In **Devices**, choose **Mobile** to see the network behind each SIM (Maxis, CelcomDigi, U Mobile, Yes, Unifi Mobile and others) and the neighbouring cells your phone can hear. Lock your network to find the best spot at home, on the meter and widgets too.
@@ -36,7 +48,7 @@ A widget shows the last reading and its time. It updates when you leave the app,
 
 - **Wi-Fi is slow unless you are connected.** Other networks refresh about every 30 seconds. To scan faster, turn off **Wi-Fi scan throttling** in Developer options (Android 11 or newer).
 - **Some devices change their Bluetooth address.** Phones and trackers often do this every few minutes, so a lock on them can go stale. Lock the device again from the list.
-- **Earbuds may stop broadcasting while connected.** Disconnect them if they don't appear.
+- **Earbuds usually hide their signal while connected.** Disconnect them to track them.
 - **Some beacons are hidden.** The app declares that it never uses Bluetooth for location, so Android may filter out certain beacons.
 
 ## Change something
@@ -64,8 +76,11 @@ Everything is in `app/src/main/java/com/minus/signalmeter/`. Each file does one 
 
 | To change | Open |
 | --- | --- |
-| Zone limits, colours, beeps, operator names | `Tweaks.kt` |
+| Zone limits, colours, beeps, operator names, app quality levels | `Tweaks.kt` |
 | Tabs at the bottom | `App.kt` |
+| Internet speed screen | `ui/SpeedScreen.kt` |
+| Speed shortcut on the meter | `ui/SpeedBadge.kt` |
+| How speed is measured | `data/SpeedTest.kt`, `data/SpeedResult.kt` |
 | Meter screen layout | `ui/MeterScreen.kt` |
 | Round gauge | `ui/Gauge.kt` |
 | 30-second chart | `ui/Sparkline.kt` |
@@ -83,6 +98,7 @@ Everything is in `app/src/main/java/com/minus/signalmeter/`. Each file does one 
 | 2×2 widget | `widget/CompactWidget.kt` |
 | 4×1 widget | `widget/WideWidget.kt` |
 | Bluetooth, Wi-Fi and mobile scanning | `data/BleScanner.kt`, `data/WifiScanner.kt`, `data/CellScanner.kt` |
+| What counts as connected | `data/InternetLink.kt`, `data/BluetoothLinks.kt` |
 | Smoothing and trend maths | `data/SignalTracker.kt` |
 | Saved settings | `data/PrefsStore.kt` |
 | Cloud APK build | `.github/workflows/build-apk.yml` |

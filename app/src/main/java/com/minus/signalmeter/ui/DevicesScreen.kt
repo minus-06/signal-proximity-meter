@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,8 +32,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.minus.signalmeter.data.Link
 import com.minus.signalmeter.data.Prefs
 import com.minus.signalmeter.data.RadioStatus
 import com.minus.signalmeter.data.ScannedDevice
@@ -99,8 +103,10 @@ fun DevicesScreen(
                 )
             }
         } else {
-            LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
-                items(rows, key = { it.key }) { row ->
+            val (connected, others) = rows.partition { it.link != Link.NONE }
+            fun LazyListScope.section(title: String, section: List<DeviceRow>) {
+                if (connected.isNotEmpty() && section.isNotEmpty()) item(key = title) { SectionTitle(title) }
+                items(section, key = { it.key }) { row ->
                     DeviceItem(
                         row = row,
                         locked = row.key == prefs.target?.key,
@@ -110,6 +116,20 @@ fun DevicesScreen(
                     )
                 }
             }
+            LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
+                section("Connected to this phone", connected)
+                section("Nearby", others)
+            }
         }
     }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = Soft,
+        modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
+    )
 }

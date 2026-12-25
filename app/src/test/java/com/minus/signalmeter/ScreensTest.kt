@@ -19,11 +19,14 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
+import com.minus.signalmeter.data.InternetLink
+import com.minus.signalmeter.data.Link
 import com.minus.signalmeter.data.MeterState
 import com.minus.signalmeter.data.Prefs
 import com.minus.signalmeter.data.RadioStatus
 import com.minus.signalmeter.data.ScannedDevice
 import com.minus.signalmeter.data.SignalType
+import com.minus.signalmeter.data.SpeedResult
 import com.minus.signalmeter.data.Target
 import com.minus.signalmeter.data.Trend
 import com.minus.signalmeter.data.WidgetReading
@@ -34,6 +37,9 @@ import com.minus.signalmeter.ui.HereContent
 import com.minus.signalmeter.ui.MeterScreen
 import com.minus.signalmeter.ui.SettingsScreen
 import com.minus.signalmeter.ui.SignalTheme
+import com.minus.signalmeter.ui.SpeedBadge
+import com.minus.signalmeter.ui.SpeedScreen
+import com.minus.signalmeter.ui.SpeedState
 import com.minus.signalmeter.widget.CompactContent
 import com.minus.signalmeter.widget.WideContent
 import kotlinx.coroutines.runBlocking
@@ -101,7 +107,9 @@ class ScreensTest {
 
     @Test fun devices() = shoot("devices") {
         val list = listOf(
-            ScannedDevice("wifi:1", SignalType.WIFI, "Rumah 5G", "5 GHz · 10:20:30:40:50:60", -44),
+            ScannedDevice("wifi:1", SignalType.WIFI, "Rumah 5G", "5 GHz · 10:20:30:40:50:60", -44, Link.INTERNET),
+            ScannedDevice("cell:sim:50212", SignalType.CELL, "Maxis", "4G · cell 26437122", -88, Link.CONNECTED),
+            ScannedDevice("ble:7", SignalType.BLE, "Earbuds Pro", "00:11", null, Link.CONNECTED),
             ScannedDevice(keys.key, SignalType.BLE, "Tile", "C4:11:22:33:44:55", -58),
             ScannedDevice("ble:3", SignalType.BLE, "Apple device", "5F:01:02:03:04:05", -71),
             ScannedDevice("ble:4", SignalType.BLE, null, "77:01:02:03:04:05", -83),
@@ -112,11 +120,38 @@ class ScreensTest {
         })
     }
 
+    private val home = InternetLink("wifi:1", "Rumah 5G")
+    private val tested = SpeedState(result = SpeedResult(46.2, 17.5, 23), link = home)
+
+    @Test fun speed() {
+        shoot("speed") { SpeedScreen(tested, home, {}) }
+        rule.onNodeWithText("What Rumah 5G can handle").assertIsDisplayed()
+    }
+
+    @Test fun speedBeforeTest() = shoot("speed_empty") { SpeedScreen(SpeedState(error = "The internet dropped or isn't working. Check your connection and try again."), null, {}) }
+
+    @Test
+    @Config(qualifiers = "w360dp-h560dp-xhdpi", fontScale = 1.3f)
+    fun meterWithSpeedOnSmallPhone() {
+        shoot("meter_speed_small") { MeterScreen(meter, prefs, {}, {}, {}, {}, {}, speedBadge = { SpeedBadge(tested, home) {} }) }
+        rule.onNodeWithText("46 Mbps").assertIsDisplayed()
+        rule.onNodeWithText("Keys").assertIsDisplayed()
+    }
+
+    @Test fun meterWithSpeed() = shoot("meter_speed") {
+        MeterScreen(meter, prefs, {}, {}, {}, {}, {}, speedBadge = { SpeedBadge(tested, home) {} })
+    }
+
+    @Test fun oldSpeedIsHiddenOnAnotherConnection() {
+        shoot("badge") { SpeedBadge(tested, InternetLink("cell:sim:50212", "Maxis")) {} }
+        rule.onNodeWithText("Test internet").assertIsDisplayed()
+    }
+
     @Test fun mobile() {
         shoot("mobile") {
             val list = listOf(
-                ScannedDevice("cell:sim:50212", SignalType.CELL, "Maxis", "Your SIM · 4G · cell 26437122", -88),
-                ScannedDevice("cell:sim:50218", SignalType.CELL, "U Mobile", "Your SIM · 5G · cell 7340421", -101),
+                ScannedDevice("cell:sim:50212", SignalType.CELL, "Maxis", "4G · cell 26437122", -88),
+                ScannedDevice("cell:sim:50218", SignalType.CELL, "U Mobile", "5G · cell 7340421", -101),
                 ScannedDevice("cell:4G:211:1450", SignalType.CELL, "Nearby 4G cell 211", "Operator not shared", -112),
             )
             val here = Location("gps").apply { latitude = 3.13901; longitude = 101.68692; accuracy = 6f }

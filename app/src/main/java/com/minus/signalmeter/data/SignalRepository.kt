@@ -31,21 +31,25 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
     private val ble = BleScanner(context)
     private val wifi = WifiScanner(context)
     private val cell = CellScanner(context)
+    private val bluetooth = BluetoothLinks(context)
 
     private val _prefs = MutableStateFlow<Prefs?>(null)
     private val _status = MutableStateFlow(RadioStatus())
     private val _devices = MutableStateFlow<List<ScannedDevice>>(emptyList())
     private val _meter = MutableStateFlow(MeterState())
+    private val _internet = MutableStateFlow<InternetLink?>(null)
 
     /** Null until storage has been read. */
     val prefs: StateFlow<Prefs?> = _prefs.asStateFlow()
     val status: StateFlow<RadioStatus> = _status.asStateFlow()
     val devices: StateFlow<List<ScannedDevice>> = _devices.asStateFlow()
     val meter: StateFlow<MeterState> = _meter.asStateFlow()
+    val internet: StateFlow<InternetLink?> = _internet.asStateFlow()
 
     private class Seen(var latest: Sample, val tracker: SignalTracker)
 
     private val seen = HashMap<String, Seen>()
+    private var bluetoothLinks: Map<String, String?> = emptyMap()
     private var watchers = 0
     private var scanJob: Job? = null
     private var stopJob: Job? = null
@@ -99,7 +103,9 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
         launch {
             _status.collectLatest { status ->
                 coroutineScope {
+                    bluetoothLinks = emptyMap()
                     if (status.bleReady) launch { ble.samples().collect(::onSample) }
+                    if (status.bleReady) launch { bluetooth.connected().collect { bluetoothLinks = it } }
                     if (status.wifiReady) launch { wifi.samples().collect(::onSample) }
                     if (status.cellReady) launch { cell.samples().collect(::onSample) }
                 }
@@ -122,7 +128,15 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
             val limit = if (entry.latest.type == SignalType.WIFI) 75_000L else 15_000L
             key != targetKey && now - entry.latest.timeMs > limit
         }
-        _devices.value = seen.values
+        val wifiKey = wifi.connectedKey()
+        val internet = context.internetLink(wifiKey)?.let { it.copy(label = seen[it.key]?.latest?.name ?: it.label) }
+        _internet.value = internet
+        fun linkOf(key: String) = when {
+            key == internet?.key -> Link.INTERNET
+            key == wifiKey || key in bluetoothLinks || key.startsWith(SIM_KEY) -> Link.CONNECTED
+            else -> Link.NONE
+        }
+        val heard = seen.values
             .filter { now - it.latest.timeMs <= 75_000L }
             .map {
                 ScannedDevice(
@@ -131,9 +145,16 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
                     name = it.latest.name,
                     detail = it.latest.detail,
                     dbm = it.tracker.last!!.smoothed.roundToInt(),
+                    link = linkOf(it.latest.key),
                 )
             }
-            .sortedByDescending { it.type.level(it.dbm) }
+        val heardKeys = heard.map { it.key }.toSet()
+        val silent = bluetoothLinks.filterKeys { it !in heardKeys }.map { (key, name) ->
+            ScannedDevice(key, SignalType.BLE, name, key.removePrefix("ble:"), null, Link.CONNECTED)
+        }
+        _devices.value = (heard + silent).sortedWith(
+            compareByDescending<ScannedDevice> { it.link }.thenByDescending { it.dbm?.let(it.type::level) ?: Int.MIN_VALUE },
+        )
     }
 
     private fun publishMeter() {

@@ -29,17 +29,21 @@ import com.minus.signalmeter.ui.MeterScreen
 import com.minus.signalmeter.ui.Panel
 import com.minus.signalmeter.ui.Paper
 import com.minus.signalmeter.ui.SettingsScreen
+import com.minus.signalmeter.ui.SpeedBadge
+import com.minus.signalmeter.ui.SpeedScreen
 import com.minus.signalmeter.widget.CompactWidgetReceiver
 import com.minus.signalmeter.widget.RefreshWorker
 import com.minus.signalmeter.widget.WideWidgetReceiver
 
-private enum class Tab(val label: String) { METER("Meter"), DEVICES("Devices"), SETTINGS("Settings") }
+private enum class Tab(val label: String) { METER("Meter"), SPEED("Speed"), DEVICES("Devices"), SETTINGS("Settings") }
 
 @Composable
 internal fun App(model: MainViewModel, canPin: Boolean, onPin: (Class<*>) -> Unit) {
     val loaded by model.repository.prefs.collectAsStateWithLifecycle()
     val meter by model.repository.meter.collectAsStateWithLifecycle()
     val devices by model.repository.devices.collectAsStateWithLifecycle()
+    val internet by model.repository.internet.collectAsStateWithLifecycle()
+    val speed by model.speed.collectAsStateWithLifecycle()
     val status by model.repository.status.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.METER) }
     BackHandler(enabled = tab != Tab.METER) { tab = Tab.METER }
@@ -55,6 +59,7 @@ internal fun App(model: MainViewModel, canPin: Boolean, onPin: (Class<*>) -> Uni
                         icon = {
                             when (it) {
                                 Tab.METER -> Icon(painterResource(R.drawable.ic_meter), null)
+                                Tab.SPEED -> Icon(painterResource(R.drawable.ic_speed), null)
                                 Tab.DEVICES -> Icon(Icons.Outlined.Search, null)
                                 Tab.SETTINGS -> Icon(Icons.Outlined.Settings, null)
                             }
@@ -82,7 +87,9 @@ internal fun App(model: MainViewModel, canPin: Boolean, onPin: (Class<*>) -> Uni
                 onSmoothing = model::smoothing,
                 onPickDevice = { tab = Tab.DEVICES },
                 modifier = inside,
+                speedBadge = { SpeedBadge(speed, internet) { tab = Tab.SPEED } },
             )
+            Tab.SPEED -> SpeedScreen(speed, internet, onStart = model::testSpeed, modifier = inside)
             Tab.DEVICES -> DevicesScreen(
                 devices = devices,
                 prefs = prefs,
