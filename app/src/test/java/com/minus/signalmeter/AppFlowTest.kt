@@ -6,11 +6,14 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanResult
 import android.content.Context
 import android.location.LocationManager
+import android.content.pm.PackageManager
 import android.os.Looper
+import android.telephony.TelephonyManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.minus.signalmeter.data.SignalType
 import com.minus.signalmeter.data.Target
+import com.minus.signalmeter.data.toSample
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -23,6 +26,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.CellIdentityLteBuilder
+import org.robolectric.shadows.CellInfoLteBuilder
+import org.robolectric.shadows.CellSignalStrengthLteBuilder
 import org.robolectric.shadows.ShadowBluetoothLeScanner
 import java.time.Duration
 
@@ -50,7 +56,20 @@ class AppFlowTest {
         it.onScanResult(1, ScanResult(adapter.getRemoteDevice(address), null, rssi, 0))
     }
 
+    private fun lte(registered: Boolean, mcc: String?, mnc: String?, rsrp: Int) = CellInfoLteBuilder.newBuilder()
+        .setRegistered(registered)
+        .setCellIdentity(CellIdentityLteBuilder.newBuilder().setMcc(mcc).setMnc(mnc).setCi(26437122).setPci(211).setEarfcn(1450).build())
+        .setCellSignalStrength(CellSignalStrengthLteBuilder.newBuilder().setRsrp(rsrp).build())
+        .build()
+
     @Test fun permissionThenScanLockAndWidget() {
+        // One SIM's network and one neighbour, in the form the modem reports them.
+        shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_TELEPHONY, true)
+        val cells = listOf(lte(true, "502", "12", -88), lte(false, null, null, -112))
+        shadowOf(app.getSystemService(TelephonyManager::class.java)).setCallbackCellInfos(cells)
+        val found = cells.map { it.toSample(1)!! }
+        assertEquals(listOf("Maxis", "Nearby 4G cell 211"), found.map { it.name })
+
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         waitFor("prefs") { app.repository.prefs.value != null }
         assertTrue(app.repository.devices.value.isEmpty())
@@ -63,6 +82,10 @@ class AppFlowTest {
         shadowOf(adapter).setEnabled(true)
         shadowOf(app.getSystemService(Context.LOCATION_SERVICE) as LocationManager).setLocationEnabled(true)
         waitFor("scan start") { scanner().scanCallbacks.isNotEmpty() }
+
+        waitFor("mobile listed") {
+            app.repository.devices.value.filter { it.type == SignalType.CELL }.map { it.dbm } == listOf(-88, -112)
+        }
 
         waitFor("device listed") { hear(-70); app.repository.devices.value.any { it.type == SignalType.BLE } }
         runBlocking { app.store.lock(Target("ble:$address", "Tile")); app.store.setHaptics(true); app.store.setSound(true) }

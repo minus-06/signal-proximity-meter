@@ -62,7 +62,7 @@ data class DeviceRow(
     val favorite: Boolean,
 )
 
-enum class DeviceFilter(val label: String) { ALL("All"), BLE("BLE"), WIFI("Wi-Fi"), FAVORITES("Favorites") }
+enum class DeviceFilter(val label: String) { ALL("All"), BLE("BLE"), WIFI("Wi-Fi"), CELL("Mobile"), FAVORITES("Favorites") }
 
 /** Keeps the scanner's strongest-first order; favourites out of range go last. */
 fun deviceRows(devices: List<ScannedDevice>, prefs: Prefs, filter: DeviceFilter, query: String): List<DeviceRow> {
@@ -86,6 +86,7 @@ fun deviceRows(devices: List<ScannedDevice>, prefs: Prefs, filter: DeviceFilter,
         DeviceFilter.ALL -> nearby
         DeviceFilter.BLE -> nearby.filter { it.type == SignalType.BLE }
         DeviceFilter.WIFI -> nearby.filter { it.type == SignalType.WIFI }
+        DeviceFilter.CELL -> nearby.filter { it.type == SignalType.CELL }
         DeviceFilter.FAVORITES -> nearby.filter { it.favorite } + away
     }
     val q = query.trim()
@@ -105,6 +106,7 @@ fun DevicesScreen(
     onFavorite: (key: String, name: String, favorite: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     notices: @Composable () -> Unit = {},
+    here: @Composable () -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(DeviceFilter.ALL) }
@@ -139,13 +141,16 @@ fun DevicesScreen(
                 FilterChip(selected = filter == it, onClick = { filter = it }, label = { Text(it.label) })
             }
         }
+        if (filter == DeviceFilter.CELL && status.cellReady) {
+            Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) { here() }
+        }
         if (rows.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.TopCenter) {
                 Text(
                     when {
                         query.isNotBlank() -> "Nothing nearby matches \"${query.trim()}\"."
                         filter == DeviceFilter.FAVORITES -> "Tap the star on a device to keep it here."
-                        status.bleReady || status.wifiReady -> "Listening for devices"
+                        status.bleReady || status.cellReady -> "Listening for devices"
                         else -> "Turn on scanning above to see devices."
                     },
                     color = Soft,
@@ -214,14 +219,14 @@ private fun DeviceItem(
             }
         }
         if (row.dbm != null) {
-            SignalBars(row.dbm)
+            SignalBars(row.type.level(row.dbm))
             Column(Modifier.padding(start = 10.dp), horizontalAlignment = Alignment.End) {
                 Text(
                     "${row.dbm} dBm",
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold,
                 )
-                Text("${proximityPercent(row.dbm)}%", style = MaterialTheme.typography.bodySmall, color = Soft)
+                Text("${proximityPercent(row.type.level(row.dbm))}%", style = MaterialTheme.typography.bodySmall, color = Soft)
             }
         }
         IconButton(onClick = onFavorite) {
@@ -235,8 +240,8 @@ private fun DeviceItem(
 }
 
 @Composable
-private fun SignalBars(dbm: Int) {
-    val zone = Zone.of(dbm)
+private fun SignalBars(level: Int) {
+    val zone = Zone.of(level)
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Zone.entries.forEachIndexed { i, _ ->
             Box(

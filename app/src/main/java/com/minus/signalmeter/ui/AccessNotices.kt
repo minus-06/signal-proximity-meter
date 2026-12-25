@@ -41,9 +41,10 @@ private enum class Ask(val title: String, val reason: String) {
             "Signal Meter only reads their names and signal strength, and nothing leaves your phone.",
     ),
     LOCATION(
-        "Find Wi-Fi networks",
-        "Android treats the list of nearby Wi-Fi networks as location data, so it asks for precise location. " +
-            "Signal Meter never works out or stores where you are. Without this, Bluetooth still works on Android 12 and newer.",
+        "Read Wi-Fi and mobile signal",
+        "Android treats nearby Wi-Fi networks and mobile towers as location data, so it asks for precise location. " +
+            "The Mobile tab also shows where you are. Your location is never saved, and it only leaves the phone " +
+            "if you tap a tower map button. Without this, Bluetooth still works on Android 12 and newer.",
     ),
 }
 
@@ -84,11 +85,11 @@ fun AccessNotices(status: RadioStatus) {
             }
         }
         when {
-            !status.wifiPermission -> Notice(
-                if (sharedPermission) "Scanning needs precise location" else "Wi-Fi scanning needs precise location",
+            !status.locationPermission -> Notice(
+                if (sharedPermission) "Scanning needs precise location" else "Wi-Fi and mobile need precise location",
                 "Allow",
             ) { asking = Ask.LOCATION }
-            !status.locationOn -> Notice("Location is off, so Wi-Fi is hidden", "Turn on") {
+            !status.locationOn -> Notice("Location is off, so Wi-Fi and mobile are hidden", "Turn on") {
                 context.open(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
             }
             !status.wifiOn -> Notice("Wi-Fi is off", "Turn on") {

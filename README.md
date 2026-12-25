@@ -1,6 +1,16 @@
 # Signal Meter
 
-Android app and home-screen widgets that show how strongly your phone hears a Bluetooth (BLE) or Wi-Fi device, so you can walk towards it. It shows dBm and a relative percentage, never a distance.
+Android app and home-screen widgets that show how strongly your phone hears a Bluetooth (BLE) device, a Wi-Fi network or your mobile network, so you can walk towards a better signal. It shows dBm and a relative percentage, never a distance.
+
+## Mobile signal
+
+In **Devices**, choose **Mobile** to see the network behind each SIM (Maxis, CelcomDigi, U Mobile, Yes, Unifi Mobile and others) and the neighbouring cells your phone can hear. Lock your network to find the best spot at home, on the meter and widgets too.
+
+The same tab shows your precise location and a button that opens nearby towers on [CellMapper](https://www.cellmapper.net), a community-made map. That button sends your location to CellMapper; nothing else in the app does. Android does not tell apps where towers are, and the map's positions are estimates.
+
+- Mobile uses its own scale: -130 dBm is 0% and -60 dBm is 100%.
+- SIMs from smaller brands show the network they run on, because that is what the phone hears.
+- Two SIMs on the same network share one row.
 
 ## Get the APK on your phone
 
@@ -13,7 +23,7 @@ Later builds from GitHub install over the old one and keep your settings.
 ## First run
 
 1. Open **Devices** and tap **Allow** for Bluetooth (Android calls it Nearby devices).
-2. Tap **Allow** for Wi-Fi and choose **Precise** and **While using the app**. Keep the phone's Location switch on.
+2. Tap **Allow** for Wi-Fi and mobile, and choose **Precise** and **While using the app**. Keep the phone's Location switch on.
 3. Tap a device to lock it to the meter.
 
 ## Widgets

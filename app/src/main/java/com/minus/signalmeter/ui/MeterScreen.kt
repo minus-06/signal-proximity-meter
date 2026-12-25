@@ -89,7 +89,7 @@ fun MeterScreen(
     KeepScreenOn(meter.live)
     var renaming by rememberSaveable { mutableStateOf(false) }
     var explaining by rememberSaveable { mutableStateOf(false) }
-    val zone = meter.dbm?.let(Zone::of)
+    val zone = meter.level?.let(Zone::of)
     val accent by animateColorAsState(zone?.color ?: Soft, tween(250), label = "zone")
 
     Column(
@@ -114,13 +114,13 @@ fun MeterScreen(
         Gauge(meter, accent, prefs.showRaw, Modifier.weight(1f).fillMaxWidth())
 
         Text(
-            zone?.label ?: if (meter.secondsSinceSeen == null) "Searching" else "Signal lost",
+            zone?.label(target.type) ?: if (meter.secondsSinceSeen == null) "Searching" else "Signal lost",
             style = MaterialTheme.typography.headlineMedium,
             color = accent,
         )
         Text(
             when {
-                meter.live -> "${meter.trend.arrow} ${meter.trend.label}"
+                meter.live -> "${meter.trend.arrow} ${meter.trend.label(target.type)}"
                 meter.secondsSinceSeen != null -> "Last heard ${meter.secondsSinceSeen} s ago"
                 else -> "Make sure the device is on and nearby"
             },
@@ -207,7 +207,7 @@ private fun EmptyMeter(onPickDevice: () -> Unit, modifier: Modifier) {
         Text("Nothing locked yet", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Pick a Bluetooth or Wi-Fi device, then walk around and watch the signal rise.",
+            "Pick a Bluetooth device, Wi-Fi network or your mobile signal, then walk around and watch the signal rise.",
             color = Soft,
             textAlign = TextAlign.Center,
         )
@@ -230,7 +230,7 @@ private const val SWEEP = 240f
 
 @Composable
 private fun Gauge(meter: MeterState, accent: Color, showRaw: Boolean, modifier: Modifier) {
-    val percent = meter.dbm?.let(::proximityPercent)
+    val percent = meter.level?.let(::proximityPercent)
     val fill by animateFloatAsState((percent ?: 0) / 100f, tween(220), label = "fill")
     val spoken = if (meter.dbm == null) "No signal" else "${meter.dbm} dBm, $percent percent"
     BoxWithConstraints(

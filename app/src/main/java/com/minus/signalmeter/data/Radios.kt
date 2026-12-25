@@ -13,7 +13,7 @@ import androidx.core.location.LocationManagerCompat
 /** What is allowed and switched on right now. */
 data class RadioStatus(
     val blePermission: Boolean = false,
-    val wifiPermission: Boolean = false,
+    val locationPermission: Boolean = false,
     val bluetoothOn: Boolean = false,
     val wifiOn: Boolean = false,
     val locationOn: Boolean = false,
@@ -21,7 +21,8 @@ data class RadioStatus(
     /** Before Android 12, Bluetooth scans also need the phone's location switch. */
     val bleReady: Boolean
         get() = blePermission && bluetoothOn && (Build.VERSION.SDK_INT >= 31 || locationOn)
-    val wifiReady: Boolean get() = wifiPermission && wifiOn && locationOn
+    val cellReady: Boolean get() = locationPermission && locationOn
+    val wifiReady: Boolean get() = cellReady && wifiOn
 }
 
 val blePermissions: Array<String> =
@@ -43,7 +44,7 @@ fun Context.radioStatus(): RadioStatus {
     val location = getSystemService(LocationManager::class.java)
     return RadioStatus(
         blePermission = blePermissions.all { has(it) },
-        wifiPermission = has(Manifest.permission.ACCESS_FINE_LOCATION),
+        locationPermission = has(Manifest.permission.ACCESS_FINE_LOCATION),
         bluetoothOn = bluetooth?.isEnabled == true,
         wifiOn = wifi?.isWifiEnabled == true,
         locationOn = location != null && LocationManagerCompat.isLocationEnabled(location),

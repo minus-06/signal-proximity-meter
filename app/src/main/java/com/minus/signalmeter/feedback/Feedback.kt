@@ -19,8 +19,8 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
-/** What the feedback loop should do right now. Null [dbm] means no live signal, so stay silent. */
-data class FeedbackInput(val dbm: Int?, val sound: Boolean, val haptics: Boolean)
+/** What the feedback loop should do right now. Null [level] means no live signal, so stay silent. */
+data class FeedbackInput(val level: Int?, val sound: Boolean, val haptics: Boolean)
 
 /** Geiger-counter feedback: stronger signal means faster and higher beeps and pulses. */
 class Feedback(context: Context) {
@@ -38,14 +38,14 @@ class Feedback(context: Context) {
         try {
             while (true) {
                 val now = input()
-                val dbm = now.dbm
-                if (dbm == null || !(now.sound || now.haptics)) {
+                val level = now.level
+                if (level == null || !(now.sound || now.haptics)) {
                     zone = null
                     delay(200)
                     continue
                 }
-                val percent = proximityPercent(dbm)
-                val nextZone = settle(zone, dbm)
+                val percent = proximityPercent(level)
+                val nextZone = settle(zone, level)
                 val crossed = zone != null && nextZone != zone
                 zone = nextZone
                 if (now.sound) {

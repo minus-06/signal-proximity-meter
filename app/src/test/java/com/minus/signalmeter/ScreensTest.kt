@@ -3,6 +3,7 @@ package com.minus.signalmeter
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.location.Location
 import android.view.View
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -11,7 +12,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
@@ -26,6 +29,7 @@ import com.minus.signalmeter.data.Trend
 import com.minus.signalmeter.data.WidgetReading
 import com.minus.signalmeter.ui.AccessNotices
 import com.minus.signalmeter.ui.DevicesScreen
+import com.minus.signalmeter.ui.HereContent
 import com.minus.signalmeter.ui.MeterScreen
 import com.minus.signalmeter.ui.SettingsScreen
 import com.minus.signalmeter.ui.SignalTheme
@@ -107,6 +111,31 @@ class ScreensTest {
         })
     }
 
+    @Test fun mobile() {
+        shoot("mobile") {
+            val list = listOf(
+                ScannedDevice("cell:sim:50212", SignalType.CELL, "Maxis", "Your SIM · 4G · cell 26437122", -88),
+                ScannedDevice("cell:sim:50218", SignalType.CELL, "U Mobile", "Your SIM · 5G · cell 7340421", -101),
+                ScannedDevice("cell:4G:211:1450", SignalType.CELL, "Nearby 4G cell 211", "Operator not shared", -112),
+            )
+            val here = Location("gps").apply { latitude = 3.13901; longitude = 101.68692; accuracy = 6f }
+            DevicesScreen(list, prefs, RadioStatus(locationPermission = true, locationOn = true), {}, { _, _, _ -> }, here = {
+                HereContent(here, list.take(2)) { _, _ -> }
+            })
+        }
+        rule.onAllNodesWithText("Mobile")[0].performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("U Mobile towers").assertIsDisplayed()
+        rule.runOnUiThread { save(rule.activity.window.decorView, "mobile") }
+    }
+
+    @Test fun meterMobile() {
+        val sim = Target("cell:sim:50212", "Maxis")
+        shoot("meter_mobile") { Meter(meter.copy(target = sim, label = "Maxis", dbm = -88), prefs.copy(target = sim)) }
+        rule.onNodeWithText("Good").assertIsDisplayed()
+        rule.onNodeWithText("↑ Getting stronger").assertIsDisplayed()
+    }
+
     @Test fun settings() = shoot("settings") { SettingsScreen(prefs, true, true, {}, {}, {}, {}, {}, {}) }
 
     @Test fun widgets() {
@@ -117,6 +146,8 @@ class ScreensTest {
         widget("widget_2x2_lost", DpSize(160.dp, 160.dp)) { CompactContent(lost) }
         widget("widget_2x2_empty", DpSize(160.dp, 160.dp)) { CompactContent(Prefs()) }
         widget("widget_4x1", DpSize(330.dp, 76.dp)) { WideContent(read) }
+        val sim = Prefs(target = Target("cell:sim:50212", "Maxis"), reading = WidgetReading(-88, Trend.CLOSER, 0))
+        widget("widget_4x1_mobile", DpSize(330.dp, 76.dp)) { WideContent(sim) }
         widget("widget_4x1_min", DpSize(250.dp, 48.dp)) { WideContent(read) }
         widget("widget_4x1_empty", DpSize(330.dp, 76.dp)) { WideContent(Prefs()) }
     }

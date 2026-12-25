@@ -41,6 +41,7 @@ import com.minus.signalmeter.feedback.Feedback
 import com.minus.signalmeter.feedback.FeedbackInput
 import com.minus.signalmeter.ui.AccessNotices
 import com.minus.signalmeter.ui.DevicesScreen
+import com.minus.signalmeter.ui.HereCard
 import com.minus.signalmeter.ui.Ink
 import com.minus.signalmeter.ui.MeterScreen
 import com.minus.signalmeter.ui.Panel
@@ -65,7 +66,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         feedbackJob = viewModelScope.launch {
             feedback.run {
                 val prefs = repository.prefs.value
-                FeedbackInput(repository.meter.value.dbm, prefs?.sound == true, prefs?.haptics == true)
+                FeedbackInput(repository.meter.value.level, prefs?.sound == true, prefs?.haptics == true)
             }
         }
     }
@@ -185,6 +186,7 @@ private fun App(model: MainViewModel, canPin: Boolean, onPin: (Class<*>) -> Unit
                 onFavorite = model::favorite,
                 modifier = inside,
                 notices = { AccessNotices(status) },
+                here = { HereCard(devices) },
             )
             Tab.SETTINGS -> SettingsScreen(
                 prefs = prefs,

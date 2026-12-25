@@ -51,6 +51,7 @@ import com.minus.signalmeter.R
 import com.minus.signalmeter.data.Prefs
 import com.minus.signalmeter.data.Zone
 import com.minus.signalmeter.data.proximityPercent
+import com.minus.signalmeter.data.typeOf
 import com.minus.signalmeter.signalApp
 import kotlinx.coroutines.flow.first
 import java.util.Date
@@ -107,13 +108,14 @@ private fun style(size: Int, color: Color = White, bold: Boolean = false, align:
 private fun Prefs.status(context: Context): String {
     val reading = reading ?: return "No reading yet"
     val time = DateFormat.getTimeFormat(context).format(Date(reading.atMillis))
-    return if (reading.dbm == null) "Not found $time" else "${proximityPercent(reading.dbm)}% at $time"
+    return if (reading.dbm == null) "Not found $time" else "${proximityPercent(readingLevel ?: reading.dbm)}% at $time"
 }
 
 private fun Prefs.spoken(context: Context): String {
-    val label = targetLabel ?: return "Signal meter. No device chosen."
+    val target = target ?: return "Signal meter. No device chosen."
+    val label = targetLabel
     val dbm = reading?.dbm ?: return "$label. ${status(context)}"
-    return "$label, $dbm dBm, ${reading.trend.label}, ${status(context)}"
+    return "$label, $dbm dBm, ${reading.trend.label(typeOf(target.key))}, ${status(context)}"
 }
 
 @Composable
@@ -137,7 +139,7 @@ fun CompactContent(prefs: Prefs) {
             maxLines = 1,
         )
         Box(contentAlignment = Alignment.Center) {
-            Image(ImageProvider(arcBitmap(context, gauge, dbm)), null, GlanceModifier.size(gauge))
+            Image(ImageProvider(arcBitmap(context, gauge, prefs.readingLevel)), null, GlanceModifier.size(gauge))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val big = (gauge.value * 0.24f).toInt()
                 Text(dbm?.toString() ?: "--", style = style(big, bold = true), maxLines = 1)
@@ -175,7 +177,7 @@ fun WideContent(prefs: Prefs) {
             Text(prefs.targetLabel ?: "Pick a device", style = style(14, bold = true), maxLines = 1)
             Spacer(GlanceModifier.height(4.dp))
             Image(
-                ImageProvider(barBitmap(context, barWidth, dbm)),
+                ImageProvider(barBitmap(context, barWidth, prefs.readingLevel)),
                 null,
                 GlanceModifier.width(barWidth).height(8.dp),
             )
@@ -195,7 +197,7 @@ fun WideContent(prefs: Prefs) {
                 maxLines = 1,
             )
             Text(
-                if (dbm == null) "dBm" else "dBm · ${proximityPercent(dbm)}%",
+                prefs.readingLevel?.let { "dBm · ${proximityPercent(it)}%" } ?: "dBm",
                 style = style(11, Muted, align = TextAlign.Center),
                 modifier = GlanceModifier.fillMaxWidth(),
                 maxLines = 1,
@@ -224,21 +226,21 @@ private fun paint(color: Int, width: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply
     this.color = color
 }
 
-private fun arcBitmap(context: Context, size: Dp, dbm: Int?): Bitmap {
+private fun arcBitmap(context: Context, size: Dp, level: Int?): Bitmap {
     val px = (size.value * context.resources.displayMetrics.density).toInt().coerceIn(1, 640)
     val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
     val stroke = px * 0.1f
     val oval = RectF(stroke / 2, stroke / 2, px - stroke / 2, px - stroke / 2)
     val canvas = Canvas(bitmap)
     canvas.drawArc(oval, 150f, 240f, false, paint(Track.toArgb(), stroke))
-    if (dbm != null) {
-        val sweep = 240f * proximityPercent(dbm) / 100f
-        canvas.drawArc(oval, 150f, sweep.coerceAtLeast(1f), false, paint(Zone.of(dbm).argb.toInt(), stroke))
+    if (level != null) {
+        val sweep = 240f * proximityPercent(level) / 100f
+        canvas.drawArc(oval, 150f, sweep.coerceAtLeast(1f), false, paint(Zone.of(level).argb.toInt(), stroke))
     }
     return bitmap
 }
 
-private fun barBitmap(context: Context, width: Dp, dbm: Int?): Bitmap {
+private fun barBitmap(context: Context, width: Dp, level: Int?): Bitmap {
     val density = context.resources.displayMetrics.density
     val w = (width.value * density).toInt().coerceIn(1, 1200)
     val h = (8 * density).toInt().coerceAtLeast(1)
@@ -246,9 +248,9 @@ private fun barBitmap(context: Context, width: Dp, dbm: Int?): Bitmap {
     val canvas = Canvas(bitmap)
     val r = h / 2f
     canvas.drawLine(r, r, w - r, r, paint(Track.toArgb(), h.toFloat()))
-    if (dbm != null) {
-        val end = r + (w - 2 * r) * proximityPercent(dbm) / 100f
-        canvas.drawLine(r, r, end, r, paint(Zone.of(dbm).argb.toInt(), h.toFloat()))
+    if (level != null) {
+        val end = r + (w - 2 * r) * proximityPercent(level) / 100f
+        canvas.drawLine(r, r, end, r, paint(Zone.of(level).argb.toInt(), h.toFloat()))
     }
     return bitmap
 }

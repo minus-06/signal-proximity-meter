@@ -36,16 +36,19 @@ data class MeterState(
     val dbm: Int? = null,
     val rawDbm: Int? = null,
     val trend: Trend = Trend.STEADY,
-    /** x is 0..1 across the last 30 seconds (1 = now), y is dBm. */
+    /** x is 0..1 across the last 30 seconds (1 = now), y is on the shared zone scale. */
     val history: List<Pair<Float, Float>> = emptyList(),
     val live: Boolean = false,
     val samples: Int = 0,
     val secondsSinceSeen: Int? = null,
     /** The target is a Wi-Fi network that Android only lets us re-scan occasionally. */
     val slowWifi: Boolean = false,
-)
+) {
+    /** [dbm] on the shared zone scale. */
+    val level: Int? get() = dbm?.let { target?.type?.level(it) }
+}
 
-/** Runs both radios while someone is watching and turns their readings into UI state. */
+/** Runs the radios while someone is watching and turns their readings into UI state. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SignalRepository(private val context: Context, private val store: PrefsStore) {
     // One thread at a time, so the maps and tracker below need no locks.
@@ -53,6 +56,7 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val ble = BleScanner(context)
     private val wifi = WifiScanner(context)
+    private val cell = CellScanner(context)
 
     private val _prefs = MutableStateFlow<Prefs?>(null)
     private val _status = MutableStateFlow(RadioStatus())
@@ -123,6 +127,7 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
                 coroutineScope {
                     if (status.bleReady) launch { ble.samples().collect(::onSample) }
                     if (status.wifiReady) launch { wifi.samples().collect(::onSample) }
+                    if (status.cellReady) launch { cell.samples().collect(::onSample) }
                 }
             }
         }
@@ -154,7 +159,7 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
                     dbm = it.tracker.last!!.smoothed.roundToInt(),
                 )
             }
-            .sortedByDescending { it.dbm }
+            .sortedByDescending { it.type.level(it.dbm) }
     }
 
     private fun publishMeter() {
@@ -178,7 +183,7 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
             rawDbm = last?.takeIf { live }?.raw,
             trend = if (live) tracker!!.trend() else Trend.STEADY,
             history = tracker?.history(now).orEmpty().map {
-                (1f - (now - it.timeMs).toFloat() / HISTORY_MS).coerceIn(0f, 1f) to shown(it)
+                (1f - (now - it.timeMs).toFloat() / HISTORY_MS).coerceIn(0f, 1f) to shown(it) + target.type.offset
             },
             live = live,
             samples = tracker?.history(now)?.size ?: 0,

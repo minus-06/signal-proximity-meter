@@ -7,9 +7,11 @@ import com.minus.signalmeter.data.SignalType
 import com.minus.signalmeter.data.Trend
 import com.minus.signalmeter.data.Zone
 import com.minus.signalmeter.data.proximityPercent
+import com.minus.signalmeter.data.typeOf
 import com.minus.signalmeter.feedback.Feedback
 import com.minus.signalmeter.ui.DeviceFilter
 import com.minus.signalmeter.ui.deviceRows
+import com.minus.signalmeter.ui.towerMapUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,6 +23,19 @@ class SignalTest {
             -67 to Zone.HOT, -50 to Zone.HOT, -49 to Zone.RIGHT_HERE, -30 to Zone.RIGHT_HERE,
         )
         expected.forEach { (dbm, zone) -> assertEquals("$dbm", zone, Zone.of(dbm)) }
+    }
+
+    @Test fun mobileUsesItsOwnScale() {
+        val zones = listOf(-120, -105, -90, -75).map { Zone.of(SignalType.CELL.level(it)).label(SignalType.CELL) }
+        assertEquals(listOf("Weak", "Fair", "Good", "Excellent"), zones)
+        assertEquals(SignalType.CELL, typeOf("cell:sim:50212"))
+    }
+
+    @Test fun towerMapKeepsOperatorAndPlace() {
+        assertEquals(
+            "https://www.cellmapper.net/map?MCC=502&MNC=152&type=LTE&latitude=3.139&longitude=101.6869&zoom=15",
+            towerMapUrl("502152", 3.139, 101.6869),
+        )
     }
 
     @Test fun percentIsClamped() {

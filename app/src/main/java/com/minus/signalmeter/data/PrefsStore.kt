@@ -23,8 +23,11 @@ data class Target(val key: String, val name: String) {
     val type: SignalType get() = typeOf(key)
 }
 
-fun typeOf(key: String): SignalType =
-    if (key.startsWith("wifi:")) SignalType.WIFI else SignalType.BLE
+fun typeOf(key: String): SignalType = when {
+    key.startsWith("wifi:") -> SignalType.WIFI
+    key.startsWith("cell:") -> SignalType.CELL
+    else -> SignalType.BLE
+}
 
 /** Last reading shown on the widgets. [dbm] is null when the device could not be found. */
 data class WidgetReading(val dbm: Int?, val trend: Trend, val atMillis: Long)
@@ -42,6 +45,8 @@ data class Prefs(
     val periodicRefresh: Boolean = false,
     val reading: WidgetReading? = null,
 ) {
+    /** The widget reading on the shared zone scale. */
+    val readingLevel: Int? get() = reading?.dbm?.let { target?.type?.level(it) }
     val targetLabel: String? get() = target?.let { aliases[it.key] ?: it.name }
 }
 
