@@ -1,46 +1,6 @@
 package com.minus.signalmeter.data
 
-import kotlin.math.roundToInt
-
-const val MIN_DBM = -100
-const val MAX_DBM = -30
 const val HISTORY_MS = 30_000L
-
-/**
- * Zones and percent use one -100..-30 scale. Mobile signal is measured differently (RSRP) and runs
- * about 30 dB lower for the same quality, so [level] shifts it onto that scale. Always show plain dBm.
- */
-enum class SignalType(val label: String, val offset: Int = 0) {
-    BLE("BLE"), WIFI("Wi-Fi"), CELL("Mobile", 30);
-
-    fun level(dbm: Int): Int = dbm + offset
-}
-
-enum class Trend(val arrow: String, private val label: String, private val cellLabel: String) {
-    CLOSER("↑", "Getting closer", "Getting stronger"),
-    STEADY("→", "Steady", "Steady"),
-    FARTHER("↓", "Moving away", "Getting weaker");
-
-    fun label(type: SignalType) = if (type == SignalType.CELL) cellLabel else label
-}
-
-/** Zones are picked from the rounded dBm, so the label always agrees with the number shown. */
-enum class Zone(private val label: String, private val cellLabel: String, val floorDbm: Int, val argb: Long) {
-    COLD("Cold", "Weak", Int.MIN_VALUE, 0xFF8FB4E3),
-    WARM("Warm", "Fair", -84, 0xFFFFCB3D),
-    HOT("Hot", "Good", -67, 0xFFFF8F45),
-    RIGHT_HERE("Right here", "Excellent", -49, 0xFF2FE6A0);
-
-    fun label(type: SignalType) = if (type == SignalType.CELL) cellLabel else label
-
-    companion object {
-        fun of(dbm: Int): Zone = entries.last { dbm >= it.floorDbm }
-    }
-}
-
-/** Relative strength on the -100..-30 dBm scale. This is not a distance. */
-fun proximityPercent(dbm: Int): Int =
-    ((dbm - MIN_DBM) * 100f / (MAX_DBM - MIN_DBM)).roundToInt().coerceIn(0, 100)
 
 /** One radio reading. [timeMs] is on the elapsedRealtime clock. */
 data class Sample(

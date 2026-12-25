@@ -18,15 +18,17 @@ import org.junit.Test
 
 class SignalTest {
     @Test fun zoneEdges() {
+        assertTrue("Tweaks.kt: zones must be in order", WARM_FROM < HOT_FROM && HOT_FROM < RIGHT_HERE_FROM)
         val expected = mapOf(
-            -100 to Zone.COLD, -85 to Zone.COLD, -84 to Zone.WARM, -68 to Zone.WARM,
-            -67 to Zone.HOT, -50 to Zone.HOT, -49 to Zone.RIGHT_HERE, -30 to Zone.RIGHT_HERE,
+            WARM_FROM - 1 to Zone.COLD, WARM_FROM to Zone.WARM, HOT_FROM - 1 to Zone.WARM,
+            HOT_FROM to Zone.HOT, RIGHT_HERE_FROM - 1 to Zone.HOT, RIGHT_HERE_FROM to Zone.RIGHT_HERE,
         )
         expected.forEach { (dbm, zone) -> assertEquals("$dbm", zone, Zone.of(dbm)) }
     }
 
     @Test fun mobileUsesItsOwnScale() {
-        val zones = listOf(-120, -105, -90, -75).map { Zone.of(SignalType.CELL.level(it)).label(SignalType.CELL) }
+        val zones = listOf(WARM_FROM - 1, WARM_FROM, HOT_FROM, RIGHT_HERE_FROM).map { it - MOBILE_OFFSET }
+            .map { Zone.of(SignalType.CELL.level(it)).label(SignalType.CELL) }
         assertEquals(listOf("Weak", "Fair", "Good", "Excellent"), zones)
         assertEquals(SignalType.CELL, typeOf("cell:sim:50212"))
     }
@@ -68,10 +70,10 @@ class SignalTest {
     @Test fun feedbackSpeedsUpAndZonesDoNotChatter() {
         assertTrue(Feedback.intervalMs(90) < Feedback.intervalMs(10))
         assertTrue(Feedback.pitchHz(90) > Feedback.pitchHz(10))
-        assertEquals(Zone.WARM, Feedback.settle(Zone.WARM, -67))
-        assertEquals(Zone.HOT, Feedback.settle(Zone.WARM, -66))
-        assertEquals(Zone.HOT, Feedback.settle(Zone.HOT, -68))
-        assertEquals(Zone.WARM, Feedback.settle(Zone.HOT, -69))
+        assertEquals(Zone.WARM, Feedback.settle(Zone.WARM, HOT_FROM))
+        assertEquals(Zone.HOT, Feedback.settle(Zone.WARM, HOT_FROM + 1))
+        assertEquals(Zone.HOT, Feedback.settle(Zone.HOT, HOT_FROM - 1))
+        assertEquals(Zone.WARM, Feedback.settle(Zone.HOT, HOT_FROM - 2))
     }
 
     @Test fun deviceListFiltersAndKeepsAwayFavorites() {

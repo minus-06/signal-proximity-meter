@@ -39,6 +39,54 @@ A widget shows the last reading and its time. It updates when you leave the app,
 - **Earbuds may stop broadcasting while connected.** Disconnect them if they don't appear.
 - **Some beacons are hidden.** The app declares that it never uses Bluetooth for location, so Android may filter out certain beacons.
 
+## Change something
+
+Most small changes are in one file: [`Tweaks.kt`](app/src/main/java/com/minus/signalmeter/Tweaks.kt). It has the zone limits, colours, beep speed and pitch, smoothing, and operator names.
+
+**In the browser, phone or laptop**
+
+1. Open the file on GitHub and tap the pencil.
+2. Change the value and tap **Commit changes**, straight to `main`.
+3. Wait for the build, then download the new APK from **Releases > latest**.
+
+**In VS Code**
+
+    git pull
+    git add -A
+    git commit -m "Say what you changed"
+    git push
+
+If a build turns red, open it under **Actions** to see the error. To undo, open the commit on GitHub and choose **Revert**, or run `git revert HEAD` and push.
+
+## Where things are
+
+Everything is in `app/src/main/java/com/minus/signalmeter/`. Each file does one job.
+
+| To change | Open |
+| --- | --- |
+| Zone limits, colours, beeps, operator names | `Tweaks.kt` |
+| Tabs at the bottom | `App.kt` |
+| Meter screen layout | `ui/MeterScreen.kt` |
+| Round gauge | `ui/Gauge.kt` |
+| 30-second chart | `ui/Sparkline.kt` |
+| Beep, Vibrate and Smooth buttons | `ui/ControlButton.kt` |
+| Rename pop-up | `ui/RenameDialog.kt` |
+| Device list screen | `ui/DevicesScreen.kt` |
+| One row in the list | `ui/DeviceItem.kt` |
+| Filter and search | `ui/DeviceFilter.kt` |
+| Location card | `ui/LocationCard.kt` |
+| Tower map link | `ui/TowerMap.kt` |
+| Settings screen | `ui/SettingsScreen.kt` |
+| Permission messages | `ui/AccessNotices.kt` |
+| Background and text colours | `ui/Theme.kt` |
+| Beep and vibration | `feedback/Feedback.kt` |
+| 2×2 widget | `widget/CompactWidget.kt` |
+| 4×1 widget | `widget/WideWidget.kt` |
+| Bluetooth, Wi-Fi and mobile scanning | `data/BleScanner.kt`, `data/WifiScanner.kt`, `data/CellScanner.kt` |
+| Smoothing and trend maths | `data/SignalTracker.kt` |
+| Saved settings | `data/PrefsStore.kt` |
+| Cloud APK build | `.github/workflows/build-apk.yml` |
+
 ## Build locally
 
 JDK 17 or newer and Android SDK 35:

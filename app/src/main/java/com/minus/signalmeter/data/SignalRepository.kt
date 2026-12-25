@@ -2,6 +2,7 @@ package com.minus.signalmeter.data
 
 import android.content.Context
 import android.os.SystemClock
+import com.minus.signalmeter.DEFAULT_ALPHA
 import com.minus.signalmeter.widget.updateWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,33 +21,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
-
-data class ScannedDevice(
-    val key: String,
-    val type: SignalType,
-    val name: String?,
-    val detail: String,
-    val dbm: Int,
-)
-
-data class MeterState(
-    val target: Target? = null,
-    val label: String = "",
-    /** The value shown on the gauge: smoothed, or raw when smoothing is off. */
-    val dbm: Int? = null,
-    val rawDbm: Int? = null,
-    val trend: Trend = Trend.STEADY,
-    /** x is 0..1 across the last 30 seconds (1 = now), y is on the shared zone scale. */
-    val history: List<Pair<Float, Float>> = emptyList(),
-    val live: Boolean = false,
-    val samples: Int = 0,
-    val secondsSinceSeen: Int? = null,
-    /** The target is a Wi-Fi network that Android only lets us re-scan occasionally. */
-    val slowWifi: Boolean = false,
-) {
-    /** [dbm] on the shared zone scale. */
-    val level: Int? get() = dbm?.let { target?.type?.level(it) }
-}
 
 /** Runs the radios while someone is watching and turns their readings into UI state. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -138,7 +112,7 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
         val previous = entry.tracker.last
         if (previous != null && sample.timeMs <= previous.timeMs) return
         entry.latest = sample.copy(name = sample.name ?: entry.latest.name)
-        entry.tracker.add(sample.rssi, sample.timeMs, _prefs.value?.alpha ?: 0.25f)
+        entry.tracker.add(sample.rssi, sample.timeMs, _prefs.value?.alpha ?: DEFAULT_ALPHA)
     }
 
     private fun publishDevices() {

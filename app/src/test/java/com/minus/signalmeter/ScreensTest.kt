@@ -27,6 +27,7 @@ import com.minus.signalmeter.data.SignalType
 import com.minus.signalmeter.data.Target
 import com.minus.signalmeter.data.Trend
 import com.minus.signalmeter.data.WidgetReading
+import com.minus.signalmeter.data.Zone
 import com.minus.signalmeter.ui.AccessNotices
 import com.minus.signalmeter.ui.DevicesScreen
 import com.minus.signalmeter.ui.HereContent
@@ -81,7 +82,7 @@ class ScreensTest {
 
     @Test fun meterHot() {
         shoot("meter_hot") { Meter(meter, prefs.copy(showRaw = true)) }
-        rule.onNodeWithText("Hot").assertIsDisplayed()
+        rule.onNodeWithText(Zone.of(-58).label(SignalType.BLE)).assertIsDisplayed()
         rule.onNodeWithText("Relative signal, not distance").assertIsDisplayed()
     }
 
@@ -132,7 +133,7 @@ class ScreensTest {
     @Test fun meterMobile() {
         val sim = Target("cell:sim:50212", "Maxis")
         shoot("meter_mobile") { Meter(meter.copy(target = sim, label = "Maxis", dbm = -88), prefs.copy(target = sim)) }
-        rule.onNodeWithText("Good").assertIsDisplayed()
+        rule.onNodeWithText(Zone.of(SignalType.CELL.level(-88)).label(SignalType.CELL)).assertIsDisplayed()
         rule.onNodeWithText("↑ Getting stronger").assertIsDisplayed()
     }
 

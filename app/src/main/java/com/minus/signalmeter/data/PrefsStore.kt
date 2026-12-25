@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.minus.signalmeter.DEFAULT_ALPHA
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -18,37 +19,6 @@ private val Context.dataStore by preferencesDataStore(
     name = "signal",
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
-
-data class Target(val key: String, val name: String) {
-    val type: SignalType get() = typeOf(key)
-}
-
-fun typeOf(key: String): SignalType = when {
-    key.startsWith("wifi:") -> SignalType.WIFI
-    key.startsWith("cell:") -> SignalType.CELL
-    else -> SignalType.BLE
-}
-
-/** Last reading shown on the widgets. [dbm] is null when the device could not be found. */
-data class WidgetReading(val dbm: Int?, val trend: Trend, val atMillis: Long)
-
-data class Prefs(
-    val target: Target? = null,
-    val aliases: Map<String, String> = emptyMap(),
-    /** Favourite device key to the name it had when it was starred. */
-    val favorites: Map<String, String> = emptyMap(),
-    val smoothing: Boolean = true,
-    val alpha: Float = 0.25f,
-    val showRaw: Boolean = false,
-    val sound: Boolean = false,
-    val haptics: Boolean = false,
-    val periodicRefresh: Boolean = false,
-    val reading: WidgetReading? = null,
-) {
-    /** The widget reading on the shared zone scale. */
-    val readingLevel: Int? get() = reading?.dbm?.let { target?.type?.level(it) }
-    val targetLabel: String? get() = target?.let { aliases[it.key] ?: it.name }
-}
 
 class PrefsStore(private val context: Context) {
     val prefs: Flow<Prefs> = context.dataStore.data.map(::read)
@@ -63,7 +33,7 @@ class PrefsStore(private val context: Context) {
             aliases = withPrefix(ALIAS),
             favorites = withPrefix(FAVORITE),
             smoothing = p[SMOOTHING] ?: true,
-            alpha = p[ALPHA] ?: 0.25f,
+            alpha = p[ALPHA] ?: DEFAULT_ALPHA,
             showRaw = p[SHOW_RAW] ?: false,
             sound = p[SOUND] ?: false,
             haptics = p[HAPTICS] ?: false,

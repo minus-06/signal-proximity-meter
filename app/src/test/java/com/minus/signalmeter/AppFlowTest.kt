@@ -68,7 +68,7 @@ class AppFlowTest {
         val cells = listOf(lte(true, "502", "12", -88), lte(false, null, null, -112))
         shadowOf(app.getSystemService(TelephonyManager::class.java)).setCallbackCellInfos(cells)
         val found = cells.map { it.toSample(1)!! }
-        assertEquals(listOf("Maxis", "Nearby 4G cell 211"), found.map { it.name })
+        assertEquals(listOf(OPERATORS["50212"], "Nearby 4G cell 211"), found.map { it.name })
 
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         waitFor("prefs") { app.repository.prefs.value != null }

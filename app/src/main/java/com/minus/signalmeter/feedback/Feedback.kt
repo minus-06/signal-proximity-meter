@@ -9,6 +9,9 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.minus.signalmeter.BEEP_FASTEST_MS
+import com.minus.signalmeter.BEEP_LOWEST_HZ
+import com.minus.signalmeter.BEEP_SLOWEST_MS
 import com.minus.signalmeter.data.Zone
 import com.minus.signalmeter.data.proximityPercent
 import kotlinx.coroutines.Dispatchers
@@ -120,10 +123,10 @@ class Feedback(context: Context) {
         private const val BEEP_SAMPLES = RATE * 55 / 1000
         private const val CROSSING_MS = 500L
 
-        fun intervalMs(percent: Int): Long = (1100.0 * (120.0 / 1100.0).pow(percent / 100.0)).toLong()
+        fun intervalMs(percent: Int): Long = (BEEP_SLOWEST_MS * (BEEP_FASTEST_MS / BEEP_SLOWEST_MS).pow(percent / 100.0)).toLong()
 
-        /** Two octaves, A4 to A6. */
-        fun pitchHz(percent: Int): Double = 440.0 * 2.0.pow(percent / 50.0)
+        /** Rises two octaves from the lowest pitch. */
+        fun pitchHz(percent: Int): Double = BEEP_LOWEST_HZ * 2.0.pow(percent / 50.0)
 
         /** Changes zone only once the signal is clearly past the edge, so it can't chatter there. */
         fun settle(current: Zone?, dbm: Int): Zone {
