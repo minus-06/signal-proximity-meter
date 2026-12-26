@@ -43,8 +43,8 @@ private enum class Ask(val title: String, val reason: String) {
     LOCATION(
         "Read Wi-Fi and mobile signal",
         "Android treats nearby Wi-Fi networks and mobile towers as location data, so it asks for precise location. " +
-            "The Mobile tab also shows where you are. Your location is never saved, and it only leaves the phone " +
-            "if you tap a tower map button. Without this, Bluetooth still works on Android 12 and newer.",
+            "The Mobile tab also shows where you are. Your location is only saved if you turn on last places, and it " +
+            "only leaves the phone if you tap a map button. Without this, Bluetooth still works on Android 12 and newer.",
     ),
 }
 
@@ -129,9 +129,7 @@ fun AccessNotices(status: RadioStatus) {
             confirmButton = {
                 TextButton(onClick = {
                     blocked = null
-                    context.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                    )
+                    context.openAppSettings()
                 }) { Text("Open Settings") }
             },
             dismissButton = { TextButton(onClick = { blocked = null }) { Text("Not now") } },
@@ -139,7 +137,10 @@ fun AccessNotices(status: RadioStatus) {
     }
 }
 
-private fun Context.open(action: String) {
+internal fun Context.openAppSettings() =
+    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
+internal fun Context.open(action: String) {
     try {
         startActivity(Intent(action).apply { if (this@open !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
     } catch (_: ActivityNotFoundException) {

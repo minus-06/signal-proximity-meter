@@ -2,13 +2,16 @@ package com.minus.signalmeter
 
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanResult
 import android.content.Context
 import android.content.Intent
+import android.location.Location
 import android.location.LocationManager
 import android.content.pm.PackageManager
 import android.os.Looper
+import android.os.SystemClock
 import android.telephony.TelephonyManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -20,6 +23,7 @@ import com.minus.signalmeter.data.toSample
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -114,8 +118,8 @@ class AppFlowTest {
         waitFor("widget sees closer") { app.repository.prefs.value?.reading?.dbm?.let { it > -52 } == true }
         assertEquals("↑", app.repository.prefs.value!!.reading!!.trend.arrow)
 
-        val gone = CoroutineScope(Dispatchers.Default).async { app.repository.measureOnce() }
-        waitFor("gave up") { gone.isCompleted }
+        val missing = CoroutineScope(Dispatchers.Default).async { app.repository.measureOnce() }
+        waitFor("gave up") { missing.isCompleted }
         waitFor("widget says not found") { app.repository.prefs.value?.reading?.let { it.dbm == null } == true }
         waitFor("scan stopped after refresh") { scanner().scanCallbacks.isEmpty() }
         assertNull("Off must leave no service behind", shadowOf(app).nextStartedService)
@@ -133,5 +137,33 @@ class AppFlowTest {
         waitFor("service stopped") { shadowOf(service.get()).isStoppedBySelf }
         service.destroy()
         waitFor("background scan stopped") { scanner().scanCallbacks.isEmpty() }
+
+        // The earbuds disconnect while the app is closed: nothing is saved until the user turns it on.
+        val locations = shadowOf(app.getSystemService(Context.LOCATION_SERVICE) as LocationManager)
+        locations.setLastKnownLocation(
+            LocationManager.GPS_PROVIDER,
+            Location(LocationManager.GPS_PROVIDER).apply {
+                latitude = 3.139
+                longitude = 101.6869
+                accuracy = 9f
+                time = System.currentTimeMillis()
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            },
+        )
+        shadowOf(adapter.getRemoteDevice(address)).setName("WF-1000XM5")
+        val gone = Intent(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            .putExtra(BluetoothDevice.EXTRA_DEVICE, adapter.getRemoteDevice(address))
+        app.sendBroadcast(gone)
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(500)
+        assertTrue(runBlocking { app.store.prefs.first() }.places.isEmpty())
+
+        runBlocking { app.store.setRememberPlaces(true) }
+        app.sendBroadcast(gone)
+        waitFor("place saved") { app.repository.prefs.value?.places?.get("ble:$address")?.spot != null }
+        val place = app.repository.prefs.value!!.places.getValue("ble:$address")
+        assertEquals("WF-1000XM5", place.name)
+        assertEquals(101.6869, place.spot!!.longitude, 0.0001)
+        assertTrue("Saving a place must not start a scan", scanner().scanCallbacks.isEmpty())
     }
 }

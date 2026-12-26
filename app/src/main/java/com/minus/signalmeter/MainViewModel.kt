@@ -4,13 +4,18 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.minus.signalmeter.data.BackgroundMode
+import com.minus.signalmeter.data.Link
 import com.minus.signalmeter.data.PrefsStore
 import com.minus.signalmeter.data.ServerBusyException
 import com.minus.signalmeter.data.SignalRepository
+import com.minus.signalmeter.data.SignalType
 import com.minus.signalmeter.data.SpeedTest
 import com.minus.signalmeter.data.Target
 import com.minus.signalmeter.feedback.Feedback
+import com.minus.signalmeter.data.findStatus
+import com.minus.signalmeter.data.recordPlace
 import com.minus.signalmeter.feedback.FeedbackInput
+import com.minus.signalmeter.feedback.FindSound
 import com.minus.signalmeter.ui.SpeedState
 import com.minus.signalmeter.widget.RefreshWorker
 import kotlinx.coroutines.CancellationException
@@ -28,6 +33,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val feedback = Feedback(app)
     private var feedbackJob: Job? = null
     private var speedJob: Job? = null
+    private val _find = MutableStateFlow(FindSound())
+    val find: StateFlow<FindSound> = _find.asStateFlow()
     private val _speed = MutableStateFlow(SpeedState())
     val speed: StateFlow<SpeedState> = _speed.asStateFlow()
 
@@ -38,6 +45,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         feedbackJob = viewModelScope.launch {
             feedback.run {
                 val prefs = repository.prefs.value
+                val looking = _find.value
+                val place = looking.key?.let { prefs?.places?.get(it) }
+                if (place != null) return@run looking.input(findStatus(place, repository.devices.value))
                 FeedbackInput(repository.meter.value.level, prefs?.sound == true, prefs?.haptics == true)
             }
         }
@@ -45,6 +55,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onStop() {
         feedbackJob?.cancel()
+        _find.update { it.copy(ring = false) }
         // Leaving the app stops the test, so it never spends data unseen.
         speedJob?.cancel()
         repository.syncWidgets()
@@ -78,6 +89,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearHistory() = repository.clearHistory()
+
+    /** While a key is set, sound follows that device instead of the locked one. */
+    fun find(sound: FindSound) {
+        _find.value = sound
+    }
+
+    fun rememberPlaces(on: Boolean) = save {
+        setRememberPlaces(on)
+        // Starts with what is connected right now, so there is something to see at once.
+        if (on) {
+            repository.devices.value.filter { it.type == SignalType.BLE && it.link != Link.NONE }
+                .forEach { getApplication<Application>().recordPlace(it.key, it.name) }
+        }
+    }
+
+    fun forgetPlace(key: String) = save { forgetPlace(key) }
 
     fun lock(target: Target) = save { lock(target) }
     fun rename(key: String, alias: String) = save { setAlias(key, alias) }

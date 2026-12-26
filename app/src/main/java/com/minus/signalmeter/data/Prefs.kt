@@ -26,6 +26,9 @@ data class Prefs(
     val sound: Boolean = false,
     val haptics: Boolean = false,
     val background: BackgroundMode = BackgroundMode.OFF,
+    val rememberPlaces: Boolean = false,
+    /** Device key to where it was last connected. */
+    val places: Map<String, DevicePlace> = emptyMap(),
     val reading: WidgetReading? = null,
 ) {
     /** The widget reading on the shared zone scale. */

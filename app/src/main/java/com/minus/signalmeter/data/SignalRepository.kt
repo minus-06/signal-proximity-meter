@@ -137,7 +137,12 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
                     if (status.bleReady && wanted(SignalType.BLE)) {
                         launch { ble.samples(only?.removePrefix("ble:")).collect(::onSample) }
                     }
-                    if (status.bleReady) launch { bluetooth.connected().collect { bluetoothLinks = it } }
+                    if (status.bleReady) launch {
+                        bluetooth.connected().collect { links ->
+                            (links.keys - bluetoothLinks.keys).forEach { launch { context.recordPlace(it, links[it]) } }
+                            bluetoothLinks = links
+                        }
+                    }
                     if (status.wifiReady && wanted(SignalType.WIFI)) launch { wifi.samples().collect(::onSample) }
                     if (status.cellReady && wanted(SignalType.CELL)) launch { cell.samples().collect(::onSample) }
                 }

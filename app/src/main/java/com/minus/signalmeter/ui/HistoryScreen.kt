@@ -43,9 +43,11 @@ fun HistoryScreen(
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
     now: Long = System.currentTimeMillis(),
+    lastPlaces: @Composable () -> Unit = {},
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp)) {
+        item { lastPlaces() }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Connection history", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
@@ -72,7 +74,7 @@ fun HistoryScreen(
         AlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text("Clear history?") },
-            text = { Text("This removes every saved connection and speed result. You can't undo it.") },
+            text = { Text("This removes every connection and speed result in the list below. Last places stay. You can't undo it.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirming = false

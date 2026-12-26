@@ -14,6 +14,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,17 +26,23 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.minus.signalmeter.data.findStatus
 import com.minus.signalmeter.data.lineAdvice
+import com.minus.signalmeter.feedback.FindSound
 import com.minus.signalmeter.ui.AccessNotices
 import com.minus.signalmeter.ui.DeviceFilter
 import com.minus.signalmeter.ui.DevicesScreen
+import com.minus.signalmeter.ui.FindScreen
 import com.minus.signalmeter.ui.HereCard
 import com.minus.signalmeter.ui.HistoryScreen
 import com.minus.signalmeter.ui.Ink
+import com.minus.signalmeter.ui.LastPlaces
 import com.minus.signalmeter.ui.MeterScreen
 import com.minus.signalmeter.ui.Panel
 import com.minus.signalmeter.ui.Paper
+import com.minus.signalmeter.ui.PlacesSetup
 import com.minus.signalmeter.ui.SettingsScreen
+import com.minus.signalmeter.ui.rememberPhoneLocation
 import com.minus.signalmeter.ui.SpeedBadge
 import com.minus.signalmeter.ui.SpeedScreen
 import com.minus.signalmeter.widget.CompactWidgetReceiver
@@ -55,7 +62,9 @@ internal fun App(model: MainViewModel, canPin: Boolean, onPin: (Class<*>) -> Uni
     var tab by rememberSaveable { mutableStateOf(Tab.METER) }
     var deviceFilter by rememberSaveable { mutableStateOf(DeviceFilter.ALL) }
     val history by model.repository.history.collectAsStateWithLifecycle()
-    BackHandler(enabled = tab != Tab.METER) { tab = Tab.METER }
+    var findKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val find by model.find.collectAsStateWithLifecycle()
+    BackHandler(enabled = tab != Tab.METER) { if (findKey != null) findKey = null else tab = Tab.METER }
 
     Scaffold(
         containerColor = Ink,
@@ -66,6 +75,7 @@ internal fun App(model: MainViewModel, canPin: Boolean, onPin: (Class<*>) -> Uni
                         selected = tab == it,
                         onClick = {
                             deviceFilter = DeviceFilter.ALL
+                            findKey = null
                             tab = it
                         },
                         icon = {
@@ -137,7 +147,35 @@ internal fun App(model: MainViewModel, canPin: Boolean, onPin: (Class<*>) -> Uni
                 here = { HereCard(devices) },
                 initialFilter = deviceFilter,
             )
-            Tab.HISTORY -> HistoryScreen(history, prefs.background, onClear = model::clearHistory, modifier = inside)
+            Tab.HISTORY -> {
+                val place = findKey?.let(prefs.places::get)
+                if (place == null) {
+                    HistoryScreen(history, prefs.background, onClear = model::clearHistory, modifier = inside) {
+                        LastPlaces(prefs, devices, onFind = { findKey = it.key }) {
+                            PlacesSetup(prefs.rememberPlaces, status, model::rememberPlaces)
+                        }
+                    }
+                } else {
+                    DisposableEffect(place.key) {
+                        model.find(FindSound(place.key))
+                        onDispose { model.find(FindSound()) }
+                    }
+                    FindScreen(
+                        place = place,
+                        label = prefs.aliases[place.key] ?: place.name,
+                        status = findStatus(place, devices),
+                        here = rememberPhoneLocation(),
+                        sound = find,
+                        onSound = model::find,
+                        onForget = {
+                            findKey = null
+                            model.forgetPlace(place.key)
+                        },
+                        onBack = { findKey = null },
+                        modifier = inside,
+                    )
+                }
+            }
             Tab.SETTINGS -> SettingsScreen(
                 prefs = prefs,
                 canPin = canPin,

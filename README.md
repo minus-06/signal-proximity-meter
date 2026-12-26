@@ -12,11 +12,22 @@ The **Speed** tab measures your download speed, how steady it is, and the delay.
 
 Under the result, the app suggests a better line. It compares your SIMs and any Wi-Fi you have used before, by their last speed test and their signal here. Android doesn't report operators you have no SIM for, so **Compare operators near me** opens a tower map for each one instead.
 
+## Find a lost Bluetooth device
+
+Open **History**, turn on **Remember last places** and follow its steps. From then on, the app saves the time and your phone's location whenever a Bluetooth device connects or disconnects, even with the app closed. Android wakes it for a few seconds each time; nothing keeps running.
+
+Tap a device to look for it. You see how far away its last place is and can open it in Maps. If the phone can hear the device, the meter appears and beeps faster as you get closer. If it is connected, **Ring it** plays a loud beep through it.
+
+- The place is where your *phone* was when the device last connected or disconnected. If the device was moved later, the app can't know.
+- Earbuds that are switched off or in a closed case send no signal. Open the case near the last place.
+- Many brands also work with Google's Find Hub, which can use other people's phones. Set it up before you lose something.
+- On some phones, including ColorOS, you may need to allow **Auto launch** for the app.
+
 ## Running in the background
 
 In **Settings**, under **When the app is closed**:
 
-- **Off** (the default) stops everything when you close the app.
+- **Off** (the default) stops all measuring when you close the app.
 - **Every 15 minutes** updates the widget for a locked Bluetooth device (Android 12 or newer).
 - **Always on** keeps measuring and saving history, with a notification that has a **Turn off** button. If the phone still ends it, allow background activity for the app in the battery settings. After a restart, open the app once to start it again.
 
@@ -32,7 +43,7 @@ In **Settings**, under **When the app is closed**:
 
 In **Devices**, choose **Mobile** to see the network behind each SIM (Maxis, CelcomDigi, U Mobile, Yes, Unifi Mobile and others) and the neighbouring cells your phone can hear. Lock your network to find the best spot at home, on the meter and widgets too.
 
-The same tab shows your precise location and a button that opens nearby towers on [CellMapper](https://www.cellmapper.net), a community-made map. That button sends your location to CellMapper; nothing else in the app does. Android does not tell apps where towers are, and the map's positions are estimates.
+The same tab shows your precise location and a button that opens nearby towers on [CellMapper](https://www.cellmapper.net), a community-made map. That button sends your location to CellMapper. **Open in Maps** passes a saved place to your maps app. Nothing else in the app shares a location. Android does not tell apps where towers are, and the map's positions are estimates.
 
 - Mobile uses its own scale: -130 dBm is 0% and -60 dBm is 100%.
 - SIMs from smaller brands show the network they run on, because that is what the phone hears.
@@ -100,6 +111,10 @@ Everything is in `app/src/main/java/com/minus/signalmeter/`. Each file does one 
 | Connection history | `ui/HistoryScreen.kt`, `data/ConnectionLog.kt` |
 | Background options | `ui/BackgroundChoice.kt`, `data/BackgroundMode.kt` |
 | Always on service and notification | `BackgroundService.kt`, `widget/RefreshWorker.kt` for 15 minutes |
+| Find screen and last places list | `ui/FindScreen.kt`, `ui/LastPlaces.kt` |
+| Last places switch and its steps | `ui/PlacesSetup.kt` |
+| Distance text and Maps link | `ui/PlaceMap.kt` |
+| Saving a place when a device disconnects | `BluetoothPlaceReceiver.kt`, `data/PlaceRecorder.kt`, `data/DevicePlace.kt` |
 | Meter screen layout | `ui/MeterScreen.kt` |
 | Round gauge | `ui/Gauge.kt` |
 | 30-second chart | `ui/Sparkline.kt` |

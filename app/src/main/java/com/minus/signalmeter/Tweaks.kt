@@ -51,6 +51,9 @@ const val ENOUGH_MBPS = 5.0
 const val HISTORY_MAX = 200
 const val BACKGROUND_UPDATE_SECONDS = 10
 
+// Finding a device: this close to its saved GPS place counts as being there.
+const val AT_PLACE_METERS = 25f
+
 /** An app on the Speed tab. Levels go from best to worst: the Mbps it needs, then what you get. */
 data class AppNeed(val name: String, val levels: List<Pair<Double, String>>)
 

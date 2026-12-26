@@ -40,6 +40,8 @@ class PrefsStore(private val context: Context) {
             background = BackgroundMode.entries.firstOrNull { it.name == p[BACKGROUND] }
                 // Versions before 1.0.4 stored a single on/off switch.
                 ?: if (p[PERIODIC] == true) BackgroundMode.LIGHT else BackgroundMode.OFF,
+            rememberPlaces = p[PLACES] ?: false,
+            places = withPrefix(PLACE).mapNotNull { (key, text) -> DevicePlace.decode(key, text)?.let { key to it } }.toMap(),
             reading = p[READING_AT]?.let { at ->
                 WidgetReading(
                     dbm = p[READING_DBM],
@@ -90,6 +92,20 @@ class PrefsStore(private val context: Context) {
         }
     }
 
+    /** Keeps the known spot when [place] has none, because an older place still helps. */
+    suspend fun savePlace(place: DevicePlace) {
+        context.dataStore.edit {
+            val pref = stringPreferencesKey(PLACE + place.key)
+            val old = it[pref]?.let { text -> DevicePlace.decode(place.key, text) }
+            it[pref] = place.copy(seenAt = maxOf(place.seenAt, old?.seenAt ?: 0), spot = place.spot ?: old?.spot).encode()
+        }
+    }
+
+    suspend fun forgetPlace(key: String) {
+        context.dataStore.edit { it.remove(stringPreferencesKey(PLACE + key)) }
+    }
+
+    suspend fun setRememberPlaces(on: Boolean) = set(PLACES, on)
     suspend fun setSmoothing(on: Boolean) = set(SMOOTHING, on)
     suspend fun setAlpha(alpha: Float) = set(ALPHA, alpha)
     suspend fun setShowRaw(on: Boolean) = set(SHOW_RAW, on)
@@ -104,6 +120,8 @@ class PrefsStore(private val context: Context) {
     private companion object {
         const val ALIAS = "alias:"
         const val FAVORITE = "favorite:"
+        const val PLACE = "place:"
+        val PLACES = booleanPreferencesKey("remember_places")
         val TARGET_KEY = stringPreferencesKey("target_key")
         val TARGET_NAME = stringPreferencesKey("target_name")
         val SMOOTHING = booleanPreferencesKey("smoothing")

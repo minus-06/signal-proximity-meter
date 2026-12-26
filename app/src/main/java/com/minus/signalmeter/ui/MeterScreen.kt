@@ -195,7 +195,7 @@ private fun EmptyMeter(onPickDevice: () -> Unit, modifier: Modifier, speedBadge:
 }
 
 @Composable
-private fun KeepScreenOn(on: Boolean) {
+internal fun KeepScreenOn(on: Boolean) {
     val view = LocalView.current
     DisposableEffect(on) {
         view.keepScreenOn = on

@@ -17,6 +17,8 @@ data class RadioStatus(
     val bluetoothOn: Boolean = false,
     val wifiOn: Boolean = false,
     val locationOn: Boolean = false,
+    /** Location is allowed even while the app is closed. */
+    val backgroundLocation: Boolean = false,
 ) {
     /** Before Android 12, Bluetooth scans also need the phone's location switch. */
     val bleReady: Boolean
@@ -48,5 +50,6 @@ fun Context.radioStatus(): RadioStatus {
         bluetoothOn = bluetooth?.isEnabled == true,
         wifiOn = wifi?.isWifiEnabled == true,
         locationOn = location != null && LocationManagerCompat.isLocationEnabled(location),
+        backgroundLocation = Build.VERSION.SDK_INT < 29 || has(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
     )
 }

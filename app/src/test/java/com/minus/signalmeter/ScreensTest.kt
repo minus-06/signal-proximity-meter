@@ -22,6 +22,8 @@ import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import com.minus.signalmeter.data.BackgroundMode
 import com.minus.signalmeter.data.ConnectionEntry
+import com.minus.signalmeter.data.DevicePlace
+import com.minus.signalmeter.data.FindStatus
 import com.minus.signalmeter.data.InternetLink
 import com.minus.signalmeter.data.LineAdvice
 import com.minus.signalmeter.data.Link
@@ -31,15 +33,20 @@ import com.minus.signalmeter.data.RadioStatus
 import com.minus.signalmeter.data.ScannedDevice
 import com.minus.signalmeter.data.SignalType
 import com.minus.signalmeter.data.SpeedResult
+import com.minus.signalmeter.data.Spot
 import com.minus.signalmeter.data.Target
 import com.minus.signalmeter.data.Trend
 import com.minus.signalmeter.data.WidgetReading
 import com.minus.signalmeter.data.Zone
+import com.minus.signalmeter.feedback.FindSound
 import com.minus.signalmeter.ui.AccessNotices
 import com.minus.signalmeter.ui.DevicesScreen
+import com.minus.signalmeter.ui.FindScreen
 import com.minus.signalmeter.ui.HereContent
 import com.minus.signalmeter.ui.HistoryScreen
+import com.minus.signalmeter.ui.LastPlaces
 import com.minus.signalmeter.ui.MeterScreen
+import com.minus.signalmeter.ui.PlacesSetup
 import com.minus.signalmeter.ui.SettingsScreen
 import com.minus.signalmeter.ui.SignalTheme
 import com.minus.signalmeter.ui.SpeedBadge
@@ -148,6 +155,45 @@ class ScreensTest {
         )
         shoot("history") { HistoryScreen(entries, BackgroundMode.OFF, {}, now = now) }
         rule.onNodeWithText("5.8 Mbps").assertIsDisplayed()
+    }
+
+    private val sony = DevicePlace("ble:AA", "WF-1000XM5", 1_798_190_000_000, Spot(3.1390, 101.6869, 12f, 1_798_190_000_000))
+    private val nearby = Location("gps").apply { latitude = 3.1360; longitude = 101.6869; accuracy = 6f }
+
+    private fun find(name: String, status: FindStatus, sound: FindSound = FindSound("ble:AA")) =
+        shoot(name) { FindScreen(sony, "My Sony earbuds", status, nearby, sound, {}, {}, {}) }
+
+    @Test fun findSilent() {
+        find("find_silent", FindStatus())
+        rule.onNodeWithText("About 330 m north of you").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun findHeard() = find("find_heard", FindStatus(dbm = -47))
+
+    @Test fun findConnected() {
+        find("find_connected", FindStatus(connected = true), FindSound("ble:AA", ring = true))
+        rule.onNodeWithText("Stop ringing").assertIsDisplayed()
+    }
+
+    @Test fun lastPlaces() {
+        val saved = prefs.copy(
+            rememberPlaces = true,
+            aliases = mapOf("ble:AA" to "My Sony earbuds"),
+            places = listOf(sony, DevicePlace("ble:7", "Galaxy Watch", 1_798_180_000_000)).associateBy { it.key },
+        )
+        val watch = listOf(ScannedDevice("ble:7", SignalType.BLE, "Galaxy Watch", "", null, Link.CONNECTED))
+        val status = RadioStatus(blePermission = true, locationPermission = true, bluetoothOn = true, locationOn = true)
+        shoot("last_places") {
+            HistoryScreen(emptyList(), BackgroundMode.OFF, {}) {
+                LastPlaces(saved, watch, {}) { PlacesSetup(true, status, {}) }
+            }
+        }
+        rule.onNodeWithText("My Sony earbuds").assertIsDisplayed()
+        rule.onNodeWithText("Continue").assertIsDisplayed()
+    }
+
+    @Test fun lastPlacesOff() = shoot("last_places_off") {
+        HistoryScreen(emptyList(), BackgroundMode.OFF, {}) { LastPlaces(Prefs(), emptyList(), {}) { PlacesSetup(false, RadioStatus(), {}) } }
     }
 
     @Test fun historyEmpty() = shoot("history_empty") { HistoryScreen(emptyList(), BackgroundMode.LIVE, {}) }
