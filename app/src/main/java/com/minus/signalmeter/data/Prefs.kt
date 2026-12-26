@@ -27,6 +27,8 @@ data class Prefs(
     val haptics: Boolean = false,
     val background: BackgroundMode = BackgroundMode.OFF,
     val rememberPlaces: Boolean = false,
+    /** Ask in a notification where a device was put when it disconnects. */
+    val askWhere: Boolean = false,
     /** Device key to where it was last connected. */
     val places: Map<String, DevicePlace> = emptyMap(),
     val reading: WidgetReading? = null,

@@ -32,6 +32,7 @@ class PlacesTest {
 
     @Test fun placeSurvivesStorage() {
         assertEquals(sony, DevicePlace.decode(sony.key, sony.encode()))
+        assertEquals("top drawer", DevicePlace.decode("k", sony.copy(note = "top drawer").encode())!!.note)
         val noSpot = sony.copy(name = "Keys \"home\"", spot = null)
         assertEquals(noSpot, DevicePlace.decode(noSpot.key, noSpot.encode()))
         assertNull(DevicePlace.decode("x", "broken"))

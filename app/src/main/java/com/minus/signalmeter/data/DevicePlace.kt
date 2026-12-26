@@ -6,9 +6,12 @@ import org.json.JSONObject
 /** Where the phone was, from its own location. [at] is wall-clock milliseconds. */
 data class Spot(val latitude: Double, val longitude: Double, val accuracy: Float, val at: Long)
 
-/** The last time a Bluetooth device connected to or left this phone. [spot] can be older than [seenAt]. */
-data class DevicePlace(val key: String, val name: String, val seenAt: Long, val spot: Spot? = null) {
-    fun encode(): String = JSONObject().put("name", name).put("seen", seenAt).apply {
+/**
+ * The last time a Bluetooth device connected to or left this phone. [spot] can be older than [seenAt].
+ * [note] is the user's own words for where it is.
+ */
+data class DevicePlace(val key: String, val name: String, val seenAt: Long, val spot: Spot? = null, val note: String? = null) {
+    fun encode(): String = JSONObject().put("name", name).put("seen", seenAt).putOpt("note", note).apply {
         spot?.let { put("lat", it.latitude).put("lon", it.longitude).put("acc", it.accuracy.toDouble()).put("at", it.at) }
     }.toString()
 
@@ -20,7 +23,7 @@ data class DevicePlace(val key: String, val name: String, val seenAt: Long, val 
                 } else {
                     null
                 }
-                DevicePlace(key, getString("name"), getLong("seen"), spot)
+                DevicePlace(key, getString("name"), getLong("seen"), spot, if (has("note")) getString("note") else null)
             }
         } catch (_: JSONException) {
             null

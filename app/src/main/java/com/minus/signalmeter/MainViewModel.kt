@@ -100,10 +100,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Starts with what is connected right now, so there is something to see at once.
         if (on) {
             repository.devices.value.filter { it.type == SignalType.BLE && it.link != Link.NONE }
-                .forEach { getApplication<Application>().recordPlace(it.key, it.name) }
+                .forEach { getApplication<Application>().recordPlace(it.key, it.name, connected = true) }
         }
     }
 
+    fun askWhere(on: Boolean) = save { setAskWhere(on) }
     fun forgetPlace(key: String) = save { forgetPlace(key) }
 
     fun lock(target: Target) = save { lock(target) }

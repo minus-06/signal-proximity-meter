@@ -60,7 +60,9 @@ private fun PlaceRow(place: DevicePlace, label: String, connected: Boolean, onCl
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (connected) Zone.RIGHT_HERE.color else Soft,
             )
-            if (place.spot == null) {
+            if (place.note != null && !connected) {
+                Text("You said: ${place.note}", style = MaterialTheme.typography.bodyMedium, color = Paper)
+            } else if (place.spot == null) {
                 Text("No location saved", style = MaterialTheme.typography.bodyMedium, color = Soft)
             }
         }

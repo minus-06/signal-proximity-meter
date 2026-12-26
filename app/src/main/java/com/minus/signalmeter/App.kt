@@ -152,7 +152,7 @@ internal fun App(model: MainViewModel, canPin: Boolean, onPin: (Class<*>) -> Uni
                 if (place == null) {
                     HistoryScreen(history, prefs.background, onClear = model::clearHistory, modifier = inside) {
                         LastPlaces(prefs, devices, onFind = { findKey = it.key }) {
-                            PlacesSetup(prefs.rememberPlaces, status, model::rememberPlaces)
+                            PlacesSetup(prefs.rememberPlaces, prefs.askWhere, status, model::rememberPlaces, model::askWhere)
                         }
                     }
                 } else {

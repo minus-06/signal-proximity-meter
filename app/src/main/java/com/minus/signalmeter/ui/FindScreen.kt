@@ -104,8 +104,8 @@ fun FindScreen(
             Spacer(Modifier.height(16.dp))
             Message(
                 "Listening for it",
-                "No signal yet. Earbuds that are switched off or in a closed case send nothing. Go to the last place " +
-                    "and open the case, and your phone can pick it up.",
+                "No signal. Earbuds in a closed case go quiet, so your phone can't lead you to them. " +
+                    if (place.note == null) "Start at the last place, where you were sitting or put things down." else "Start with your own note below.",
                 null,
             )
         }
@@ -155,6 +155,11 @@ private fun PlaceCard(place: DevicePlace, label: String, here: Location?) {
     val spot = place.spot
     Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
+            if (place.note != null) {
+                Text("You said", style = MaterialTheme.typography.bodyMedium, color = Soft)
+                Text(place.note, style = MaterialTheme.typography.headlineMedium)
+                Spacer(Modifier.height(16.dp))
+            }
             Text("Last place", style = MaterialTheme.typography.bodyMedium, color = Soft)
             if (spot == null) {
                 Text("No location was saved", style = MaterialTheme.typography.titleLarge)
@@ -163,7 +168,7 @@ private fun PlaceCard(place: DevicePlace, label: String, here: Location?) {
             }
             Text(if (here == null) "Finding where you are" else placeText(spot, here), style = MaterialTheme.typography.titleLarge)
             Text(
-                "Saved ${context.dateAndTime(spot.at)}, accurate to about ${spot.accuracy.roundToInt()} m",
+                "Saved ${context.dateAndTime(spot.at)}. It can be off by about ${spot.accuracy.roundToInt()} m.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Soft,
             )

@@ -139,7 +139,7 @@ class SignalRepository(private val context: Context, private val store: PrefsSto
                     }
                     if (status.bleReady) launch {
                         bluetooth.connected().collect { links ->
-                            (links.keys - bluetoothLinks.keys).forEach { launch { context.recordPlace(it, links[it]) } }
+                            (links.keys - bluetoothLinks.keys).forEach { launch { context.recordPlace(it, links[it], connected = true) } }
                             bluetoothLinks = links
                         }
                     }

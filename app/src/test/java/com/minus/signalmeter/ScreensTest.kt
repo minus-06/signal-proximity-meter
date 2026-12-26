@@ -168,6 +168,13 @@ class ScreensTest {
         rule.onNodeWithText("About 330 m north of you").performScrollTo().assertIsDisplayed()
     }
 
+    @Test fun findWithNote() {
+        shoot("find_note") {
+            FindScreen(sony.copy(note = "On my bed"), "My Sony earbuds", FindStatus(), nearby, FindSound("ble:AA"), {}, {}, {})
+        }
+        rule.onNodeWithText("On my bed").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun findHeard() = find("find_heard", FindStatus(dbm = -47))
 
     @Test fun findConnected() {
@@ -185,15 +192,15 @@ class ScreensTest {
         val status = RadioStatus(blePermission = true, locationPermission = true, bluetoothOn = true, locationOn = true)
         shoot("last_places") {
             HistoryScreen(emptyList(), BackgroundMode.OFF, {}) {
-                LastPlaces(saved, watch, {}) { PlacesSetup(true, status, {}) }
+                LastPlaces(saved, watch, {}) { PlacesSetup(true, true, status, {}, {}) }
             }
         }
         rule.onNodeWithText("My Sony earbuds").assertIsDisplayed()
-        rule.onNodeWithText("Continue").assertIsDisplayed()
+        rule.onNodeWithText("Continue").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun lastPlacesOff() = shoot("last_places_off") {
-        HistoryScreen(emptyList(), BackgroundMode.OFF, {}) { LastPlaces(Prefs(), emptyList(), {}) { PlacesSetup(false, RadioStatus(), {}) } }
+        HistoryScreen(emptyList(), BackgroundMode.OFF, {}) { LastPlaces(Prefs(), emptyList(), {}) { PlacesSetup(false, false, RadioStatus(), {}, {}) } }
     }
 
     @Test fun historyEmpty() = shoot("history_empty") { HistoryScreen(emptyList(), BackgroundMode.LIVE, {}) }

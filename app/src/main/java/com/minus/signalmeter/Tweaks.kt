@@ -54,6 +54,13 @@ const val BACKGROUND_UPDATE_SECONDS = 10
 // Finding a device: this close to its saved GPS place counts as being there.
 const val AT_PLACE_METERS = 25f
 
+// Saving a place: keep improving the position for this long, or until it is this accurate.
+const val PLACE_WAIT_SECONDS = 25
+const val PLACE_GOOD_METERS = 10f
+
+// One-tap answers when the phone asks where you put a device. Two fit beside "Type it".
+val QUICK_PLACES = listOf("In my bag", "On my bed")
+
 /** An app on the Speed tab. Levels go from best to worst: the Mbps it needs, then what you get. */
 data class AppNeed(val name: String, val levels: List<Pair<Double, String>>)
 

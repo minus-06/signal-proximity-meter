@@ -25,7 +25,13 @@ import com.minus.signalmeter.data.locationPermissions
 
 /** The switch for saving last places, plus whatever is still missing for it, one step at a time. */
 @Composable
-fun PlacesSetup(on: Boolean, status: RadioStatus, onChange: (Boolean) -> Unit) {
+fun PlacesSetup(
+    on: Boolean,
+    askWhere: Boolean,
+    status: RadioStatus,
+    onChange: (Boolean) -> Unit,
+    onAskWhere: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -47,6 +53,14 @@ fun PlacesSetup(on: Boolean, status: RadioStatus, onChange: (Boolean) -> Unit) {
                 onChange,
             )
             if (!on) return@Column
+            SwitchRow(
+                "Ask where I put it",
+                "A notification asks when a device disconnects. Best for finding a closed case, because location can't tell rooms apart.",
+                askWhere,
+            ) {
+                if (it && Build.VERSION.SDK_INT >= 33) ask.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                onAskWhere(it)
+            }
             when {
                 !status.blePermission -> Step("First, allow nearby devices.", "Allow") { ask.launch(blePermissions) }
                 !status.locationPermission -> Step("Next, allow precise location.", "Allow") { ask.launch(locationPermissions) }

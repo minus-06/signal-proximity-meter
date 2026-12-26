@@ -1,6 +1,7 @@
 package com.minus.signalmeter
 
 import android.Manifest
+import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -164,6 +165,35 @@ class AppFlowTest {
         val place = app.repository.prefs.value!!.places.getValue("ble:$address")
         assertEquals("WF-1000XM5", place.name)
         assertEquals(101.6869, place.spot!!.longitude, 0.0001)
+        // A better position replaces the rough first one, and a worse one is ignored.
+        fun fix(meters: Float) = Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = 3.14
+            longitude = 101.6869
+            accuracy = meters
+            time = System.currentTimeMillis()
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        }
+        fun savedAccuracy() = app.repository.prefs.value?.places?.get("ble:$address")?.spot?.accuracy
+        waitFor("rough fix") { locations.simulateLocation(fix(46f)); savedAccuracy() == 46f }
+        repeat(30) {
+            locations.simulateLocation(fix(60f))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+        }
+        assertEquals(46f, savedAccuracy())
+        waitFor("better fix") { locations.simulateLocation(fix(8f)); savedAccuracy() == 8f }
+
+        // With the question turned on, disconnecting asks, a tap answers, and reconnecting clears the note.
+        val notices = shadowOf(app.getSystemService(NotificationManager::class.java))
+        assertTrue(notices.allNotifications.isEmpty())
+        runBlocking { app.store.setAskWhere(true) }
+        app.sendBroadcast(gone)
+        waitFor("question") { notices.allNotifications.isNotEmpty() }
+        assertEquals(3, notices.allNotifications.single().actions.size)
+        notices.allNotifications.single().actions[1].actionIntent.send()
+        waitFor("note saved") { app.repository.prefs.value?.places?.get("ble:$address")?.note == QUICK_PLACES[1] }
+        app.sendBroadcast(Intent(gone).setAction(BluetoothDevice.ACTION_ACL_CONNECTED))
+        waitFor("note cleared") { app.repository.prefs.value?.places?.get("ble:$address")?.note == null }
+        waitFor("question gone") { notices.allNotifications.isEmpty() }
         assertTrue("Saving a place must not start a scan", scanner().scanCallbacks.isEmpty())
     }
 }

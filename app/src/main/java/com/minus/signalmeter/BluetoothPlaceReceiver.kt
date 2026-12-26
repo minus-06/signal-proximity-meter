@@ -26,7 +26,7 @@ class BluetoothPlaceReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                context.recordPlace("ble:${device.address}", name)
+                context.recordPlace("ble:${device.address}", name, connected = intent.action == BluetoothDevice.ACTION_ACL_CONNECTED)
             } finally {
                 pending.finish()
             }

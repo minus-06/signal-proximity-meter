@@ -41,6 +41,7 @@ class PrefsStore(private val context: Context) {
                 // Versions before 1.0.4 stored a single on/off switch.
                 ?: if (p[PERIODIC] == true) BackgroundMode.LIGHT else BackgroundMode.OFF,
             rememberPlaces = p[PLACES] ?: false,
+            askWhere = p[ASK_WHERE] ?: false,
             places = withPrefix(PLACE).mapNotNull { (key, text) -> DevicePlace.decode(key, text)?.let { key to it } }.toMap(),
             reading = p[READING_AT]?.let { at ->
                 WidgetReading(
@@ -93,11 +94,20 @@ class PrefsStore(private val context: Context) {
     }
 
     /** Keeps the known spot when [place] has none, because an older place still helps. */
-    suspend fun savePlace(place: DevicePlace) {
+    suspend fun savePlace(place: DevicePlace, clearNote: Boolean = false) {
         context.dataStore.edit {
             val pref = stringPreferencesKey(PLACE + place.key)
             val old = it[pref]?.let { text -> DevicePlace.decode(place.key, text) }
-            it[pref] = place.copy(seenAt = maxOf(place.seenAt, old?.seenAt ?: 0), spot = place.spot ?: old?.spot).encode()
+            it[pref] = place.copy(seenAt = maxOf(place.seenAt, old?.seenAt ?: 0), spot = place.spot ?: old?.spot, note = old?.note.takeIf { !clearNote })
+                .encode()
+        }
+    }
+
+    suspend fun setNote(key: String, note: String) {
+        context.dataStore.edit {
+            val pref = stringPreferencesKey(PLACE + key)
+            val old = it[pref]?.let { text -> DevicePlace.decode(key, text) } ?: return@edit
+            it[pref] = old.copy(note = note.trim().take(80).ifEmpty { null }).encode()
         }
     }
 
@@ -105,6 +115,7 @@ class PrefsStore(private val context: Context) {
         context.dataStore.edit { it.remove(stringPreferencesKey(PLACE + key)) }
     }
 
+    suspend fun setAskWhere(on: Boolean) = set(ASK_WHERE, on)
     suspend fun setRememberPlaces(on: Boolean) = set(PLACES, on)
     suspend fun setSmoothing(on: Boolean) = set(SMOOTHING, on)
     suspend fun setAlpha(alpha: Float) = set(ALPHA, alpha)
@@ -121,6 +132,7 @@ class PrefsStore(private val context: Context) {
         const val ALIAS = "alias:"
         const val FAVORITE = "favorite:"
         const val PLACE = "place:"
+        val ASK_WHERE = booleanPreferencesKey("ask_where")
         val PLACES = booleanPreferencesKey("remember_places")
         val TARGET_KEY = stringPreferencesKey("target_key")
         val TARGET_NAME = stringPreferencesKey("target_name")

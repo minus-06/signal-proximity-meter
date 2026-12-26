@@ -19,7 +19,7 @@ Open **History**, turn on **Remember last places** and follow its steps. From th
 Tap a device to look for it. You see how far away its last place is and can open it in Maps. If the phone can hear the device, the meter appears and beeps faster as you get closer. If it is connected, **Ring it** plays a loud beep through it.
 
 - The place is where your *phone* was when the device last connected or disconnected. If the device was moved later, the app can't know.
-- Earbuds that are switched off or in a closed case send no signal. Open the case near the last place.
+- Earbuds that are switched off or in a closed case send no signal, and location can't tell rooms apart. Turn on **Ask where I put it**: when a device disconnects, a notification asks, and one tap saves the answer. The one-tap answers are in `Tweaks.kt`.
 - Many brands also work with Google's Find Hub, which can use other people's phones. Set it up before you lose something.
 - On some phones, including ColorOS, you may need to allow **Auto launch** for the app.
 
@@ -113,6 +113,7 @@ Everything is in `app/src/main/java/com/minus/signalmeter/`. Each file does one 
 | Always on service and notification | `BackgroundService.kt`, `widget/RefreshWorker.kt` for 15 minutes |
 | Find screen and last places list | `ui/FindScreen.kt`, `ui/LastPlaces.kt` |
 | Last places switch and its steps | `ui/PlacesSetup.kt` |
+| "Where did you put it?" notification | `WhereNotice.kt` |
 | Distance text and Maps link | `ui/PlaceMap.kt` |
 | Saving a place when a device disconnects | `BluetoothPlaceReceiver.kt`, `data/PlaceRecorder.kt`, `data/DevicePlace.kt` |
 | Meter screen layout | `ui/MeterScreen.kt` |

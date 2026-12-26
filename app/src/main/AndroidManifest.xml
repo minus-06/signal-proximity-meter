@@ -61,6 +61,10 @@
             android:foregroundServiceType="connectedDevice|location" />
 
         <receiver
+            android:name=".WhereAnswerReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".BluetoothPlaceReceiver"
             android:exported="true">
             <intent-filter>
